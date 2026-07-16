@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_policy",
+  "projectId": "collab-markdown-workspace",
+  "instructionPolicy": {
+    "format": "json_schema_not_prose",
+    "directory": "docs/management",
+    "requiredFiles": [
+      "docs/management/INDEX.json",
+      "docs/management/PROJECT.json",
+      "docs/management/ARCHITECTURE.json",
+      "docs/management/PLAN.json",
+      "docs/management/VALIDATION.json",
+      "docs/management/POLICY.json",
+      "docs/management/AUTOMATION.json",
+      "docs/management/REVIEW_FINDINGS.json"
+    ],
+    "agentsMdMayContainOnlyMap": true
+  },
+  "folderPolicy": {
+    "rootDocDirectoryAllowed": false,
+    "machineReadableControlDocsDirectory": "docs/control",
+    "managementInstructionsDirectory": "docs/management"
+  },
+  "harnessPolicy": {
+    "doNotChangeHarnessStructure": true,
+    "doNotMoveCodexMaintainerHarnessFiles": true,
+    "projectLocalCodexPromptsMayRemainForHarnessCompatibility": true
+  },
+  "executionPolicy": {
+    "singleActiveAutomationTask": true,
+    "parallelImplementation": false,
+    "maxMajorGoalPerRun": 1,
+    "resolveActiveReviewFindingsFirst": true
+  },
+  "sourceReusePolicy": {
+    "source": "/home/k4nul/git/web/google-docs-clone",
+    "access": "read-only",
+    "mayCopyIntoThisRepository": true,
+    "mayModifySourceRepository": false,
+    "mustPreserveBehavioralTests": true
+  },
+  "securityPolicy": {
+    "realSecretsMayBeCommitted": false,
+    "anonymousDocumentAccess": "blocked",
+    "nonMemberDocumentAccess": "blocked",
+    "restAuthorization": "required",
+    "websocketAuthorization": "required",
+    "markdownSanitization": "required",
+    "productionDeployment": "owner-approval-required",
+    "publicInternetExposure": "owner-approval-required"
+  }
+}

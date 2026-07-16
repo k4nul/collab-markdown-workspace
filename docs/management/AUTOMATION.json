@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_automation",
+  "projectId": "collab-markdown-workspace",
+  "lifecycle": {
+    "status": "active",
+    "reason": "Owner activated the single serialized collaborative Markdown MVP goal at the same highest priority as OneFlow."
+  },
+  "progressTracked": true,
+  "priority": {
+    "class": "highest",
+    "localBoostMustMatch": "oneflow",
+    "activeGoalId": "team-collaborative-markdown-mvp"
+  },
+  "execution": {
+    "mode": "serialized",
+    "maxConcurrentTasksForTarget": 1,
+    "allowSameRepositoryParallelism": false
+  },
+  "codexPromptCompatibilityPaths": [],
+  "notes": [
+    "AGENTS.md is a map; active management instructions are JSON under docs/management.",
+    "workspace-maintainer skips automation when docs/management/PLAN.json is absent.",
+    "Do not split frontend, backend, editor, and auth into concurrent tasks for this target."
+  ]
+}

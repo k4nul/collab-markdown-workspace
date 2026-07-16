@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_management_identity",
+  "project": {
+    "id": "collab-markdown-workspace",
+    "root": "collab-markdown-workspace",
+    "repositoryRoot": "collab-markdown-workspace",
+    "isGitRepositoryRoot": true,
+    "managementStatus": "active"
+  },
+  "classification": {
+    "source": "owner-directed-private-product",
+    "group": "collaborative-productivity",
+    "rollup": "standalone_private_team_tool"
+  }
+}

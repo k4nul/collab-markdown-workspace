@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_architecture",
+  "projectId": "collab-markdown-workspace",
+  "paths": {
+    "managementInstructions": "docs/management/",
+    "machineReadableProjectDocs": "docs/control/",
+    "humanDocs": "docs/",
+    "legacyDocDirectory": null
+  },
+  "boundaries": {
+    "agentsMdRole": "map_only",
+    "instructionsMustLiveUnderDocs": true,
+    "docDirectoryPolicy": "use docs/control for machine-readable project control files; do not create a root-level doc directory",
+    "harnessStructureMayNotChange": true,
+    "crossProjectEditsRequireExplicitInstruction": true
+  },
+  "knownSubpaths": [
+    "README.md",
+    "Front-End/",
+    "Back-End/",
+    "docs/product.md",
+    "docs/architecture.md",
+    "docs/security.md",
+    "docs/testing.md",
+    "scripts/validate-project.mjs"
+  ],
+  "targetArchitecture": {
+    "frontend": "React, TypeScript, Vite, Tiptap, Yjs, safe Markdown rendering",
+    "backend": "Rust, Axum, Tokio, Yrs, session-backed team authorization",
+    "realtime": "Yjs/Yrs binary sync over authenticated WebSocket rooms",
+    "persistence": "repository-selected durable snapshot store behind the existing SnapshotStore boundary",
+    "sourceReference": "/home/k4nul/git/web/google-docs-clone",
+    "sourceReferenceAccess": "read-only-copy-source"
+  },
+  "dependencyDirection": [
+    "Front-End UI -> frontend auth/api/collaboration clients",
+    "frontend clients -> documented HTTP and WebSocket contracts",
+    "backend routes -> auth and collaboration services",
+    "collaboration services -> snapshot store"
+  ]
+}

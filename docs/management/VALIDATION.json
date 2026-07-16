@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_validation",
+  "projectId": "collab-markdown-workspace",
+  "commands": [
+    "node scripts/validate-project.mjs",
+    "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
+    "cd Back-End && cargo test",
+    "bash scripts/verify-realtime.sh",
+    "bash scripts/run-e2e.sh"
+  ],
+  "progressCriteria": [
+    {
+      "id": "managed_project_contract_passes",
+      "label": "Managed project contract and serialized highest-priority plan are valid",
+      "type": "command_success",
+      "command": [
+        "node",
+        "scripts/validate-project.mjs"
+      ],
+      "timeout": 30,
+      "weight": 10,
+      "blocking": true,
+      "nextAction": "Repair management files and required product documentation before implementation."
+    },
+    {
+      "id": "frontend_markdown_behavior_passes",
+      "label": "Frontend Markdown editor, rendering, type, lint, test, and build checks pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "-lc",
+        "test -f Front-End/package.json && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck"
+      ],
+      "timeout": 600,
+      "weight": 20,
+      "blocking": true,
+      "nextAction": "Implement or repair the collaborative Markdown frontend and its focused tests."
+    },
+    {
+      "id": "backend_team_authorization_passes",
+      "label": "Backend login, session, team, document, and WebSocket authorization tests pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "-lc",
+        "test -f Back-End/Cargo.toml && cd Back-End && cargo test"
+      ],
+      "timeout": 900,
+      "weight": 25,
+      "blocking": true,
+      "nextAction": "Implement or repair server-side sessions and team authorization boundaries."
+    },
+    {
+      "id": "realtime_collaboration_passes",
+      "label": "Two-user Markdown convergence, reconnect, and persistence checks pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-realtime.sh"
+      ],
+      "timeout": 600,
+      "weight": 20,
+      "blocking": true,
+      "nextAction": "Implement the deterministic realtime collaboration verification script and fix convergence failures."
+    },
+    {
+      "id": "browser_team_workflow_passes",
+      "label": "Browser E2E proves team login, collaboration, rendering, persistence, logout, and outsider denial",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/run-e2e.sh"
+      ],
+      "timeout": 900,
+      "weight": 25,
+      "blocking": true,
+      "nextAction": "Complete the browser-level team workflow and access-denial evidence."
+    }
+  ],
+  "completionRule": "Overall progress reaches 100% only when every blocking behavior-level criterion passes; file presence and declared status are not completion evidence."
+}

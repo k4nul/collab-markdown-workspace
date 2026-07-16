@@ -1,0 +1,56 @@
+import fs from "node:fs";
+
+const requiredFiles = [
+  "AGENTS.md",
+  "README.md",
+  "docs/product.md",
+  "docs/architecture.md",
+  "docs/security.md",
+  "docs/testing.md",
+  "docs/management/INDEX.json",
+  "docs/management/PROJECT.json",
+  "docs/management/ARCHITECTURE.json",
+  "docs/management/PLAN.json",
+  "docs/management/VALIDATION.json",
+  "docs/management/POLICY.json",
+  "docs/management/AUTOMATION.json",
+  "docs/management/REVIEW_FINDINGS.json"
+];
+
+const missing = requiredFiles.filter((file) => !fs.existsSync(file));
+if (missing.length > 0) {
+  throw new Error(`missing managed project files:\n${missing.join("\n")}`);
+}
+
+for (const file of requiredFiles.filter((file) => file.endsWith(".json") || file === "AGENTS.md")) {
+  JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+const agents = JSON.parse(fs.readFileSync("AGENTS.md", "utf8"));
+const plan = JSON.parse(fs.readFileSync("docs/management/PLAN.json", "utf8"));
+const automation = JSON.parse(fs.readFileSync("docs/management/AUTOMATION.json", "utf8"));
+const validation = JSON.parse(fs.readFileSync("docs/management/VALIDATION.json", "utf8"));
+
+if (agents.kind !== "agent_map" || agents.project?.id !== "collab-markdown-workspace") {
+  throw new Error("AGENTS.md must remain the collab-markdown-workspace agent map");
+}
+if (plan.planningStatus !== "active" || plan.nextGoals.length !== 1) {
+  throw new Error("project must have exactly one active planned goal");
+}
+if (plan.nextGoals[0].status !== "active" || plan.nextGoals[0].priority !== "highest") {
+  throw new Error("MVP goal must remain active at highest priority");
+}
+if (plan.implementationRules.maxConcurrentImplementationTasks !== 1 || plan.implementationRules.sameRepositoryParallelWork !== false) {
+  throw new Error("project automation must remain single-task serialized");
+}
+if (automation.execution?.maxConcurrentTasksForTarget !== 1 || automation.execution?.allowSameRepositoryParallelism !== false) {
+  throw new Error("automation execution policy must remain serialized");
+}
+if (validation.progressCriteria.length !== 5 || validation.progressCriteria.some((criterion) => criterion.blocking !== true)) {
+  throw new Error("all five strict progress criteria must remain blocking");
+}
+if (validation.progressCriteria.reduce((total, criterion) => total + criterion.weight, 0) !== 100) {
+  throw new Error("strict progress criteria weights must total 100");
+}
+
+console.log("managed project contract ok: one highest-priority serialized MVP goal, five blocking progress criteria");

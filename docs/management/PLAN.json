@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "project_plan",
+  "projectId": "collab-markdown-workspace",
+  "planningStatus": "active",
+  "direction": "Deliver the smallest secure team-only collaborative Markdown workspace by reusing the proven google-docs-clone collaboration core, then replacing its development token boundary with real login, session, team authorization, safe Markdown behavior, and strict browser evidence.",
+  "nextGoals": [
+    {
+      "id": "team-collaborative-markdown-mvp",
+      "status": "active",
+      "priority": "highest",
+      "summary": "Build and verify one private team workspace where authenticated members collaboratively edit Markdown pages in real time.",
+      "executionMode": "single-task-serialized",
+      "sourceBaseline": "/home/k4nul/git/web/google-docs-clone",
+      "milestones": [
+        "Import the minimum working collaboration baseline without modifying the source repository.",
+        "Add user, team, login, logout, and expiring server-side session boundaries.",
+        "Require authenticated team membership for every document REST and WebSocket operation.",
+        "Add Markdown authoring and sanitized rendering while preserving realtime convergence.",
+        "Verify document persistence, reconnect behavior, and two-user collaboration.",
+        "Prove the complete workflow and outsider denial with browser-level E2E tests."
+      ],
+      "acceptanceCriteria": [
+        "Frontend unit, type, lint, and production build checks pass.",
+        "Backend unit and integration tests pass for login, logout, expiry, team isolation, document authorization, and WebSocket authorization.",
+        "Two authenticated team members converge on the same Markdown content after concurrent edits and reconnect.",
+        "Rendered Markdown is sanitized against script, event-handler, and unsafe URL injection.",
+        "An anonymous user and an authenticated non-member are denied document REST and WebSocket access.",
+        "A browser E2E suite proves login, page creation, collaborative editing, rendering, persistence, logout, and access denial."
+      ],
+      "validation": [
+        "node scripts/validate-project.mjs",
+        "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
+        "cd Back-End && cargo test",
+        "bash scripts/verify-realtime.sh",
+        "bash scripts/run-e2e.sh"
+      ],
+      "nextAction": "Import and validate the minimal google-docs-clone collaboration baseline before adding new product behavior."
+    }
+  ],
+  "implementationRules": {
+    "maxMajorGoalPerRun": 1,
+    "maxConcurrentImplementationTasks": 1,
+    "sameRepositoryParallelWork": false,
+    "preferPhasedImplementation": true,
+    "doNotImplementWholeRoadmapAtOnce": true
+  },
+  "automationGate": {
+    "enabledByPresence": true,
+    "note": "This file enables highest-priority serialized workspace-maintainer implementation for the single active MVP goal."
+  }
+}
