@@ -4,14 +4,14 @@
   "projectId": "collab-markdown-workspace",
   "paths": {
     "managementInstructions": "docs/management/",
-    "machineReadableProjectDocs": "docs/control/",
+    "machineReadableProjectDocs": "docs/management/",
     "humanDocs": "docs/",
     "legacyDocDirectory": null
   },
   "boundaries": {
     "agentsMdRole": "map_only",
     "instructionsMustLiveUnderDocs": true,
-    "docDirectoryPolicy": "use docs/control for machine-readable project control files; do not create a root-level doc directory",
+    "docDirectoryPolicy": "use docs/management for machine-readable project control files; do not create a root-level doc directory",
     "harnessStructureMayNotChange": true,
     "crossProjectEditsRequireExplicitInstruction": true
   },
