@@ -29,12 +29,22 @@ for (const file of requiredFiles.filter((file) => file.endsWith(".json") || file
 }
 
 const agents = JSON.parse(fs.readFileSync("AGENTS.md", "utf8"));
+const index = JSON.parse(fs.readFileSync("docs/management/INDEX.json", "utf8"));
+const project = JSON.parse(fs.readFileSync("docs/management/PROJECT.json", "utf8"));
 const plan = JSON.parse(fs.readFileSync("docs/management/PLAN.json", "utf8"));
 const automation = JSON.parse(fs.readFileSync("docs/management/AUTOMATION.json", "utf8"));
 const validation = JSON.parse(fs.readFileSync("docs/management/VALIDATION.json", "utf8"));
 
-if (agents.kind !== "agent_map" || agents.project?.id !== "collab-markdown-workspace") {
+const projectId = "collab-markdown-workspace";
+
+if (agents.kind !== "agent_map" || agents.project?.id !== projectId || agents.project?.root !== ".") {
   throw new Error("AGENTS.md must remain the collab-markdown-workspace agent map");
+}
+if (index.project?.id !== projectId || index.project?.root !== ".") {
+  throw new Error("management index must identify the repository root consistently");
+}
+if (project.project?.id !== projectId || project.project?.root !== "." || project.project?.repositoryRoot !== ".") {
+  throw new Error("project identity must identify this repository root consistently");
 }
 if (plan.planningStatus !== "active" || plan.nextGoals.length !== 1) {
   throw new Error("project must have exactly one active planned goal");

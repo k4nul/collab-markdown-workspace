@@ -3,8 +3,8 @@
   "kind": "project_management_identity",
   "project": {
     "id": "collab-markdown-workspace",
-    "root": "collab-markdown-workspace",
-    "repositoryRoot": "collab-markdown-workspace",
+    "root": ".",
+    "repositoryRoot": ".",
     "isGitRepositoryRoot": true,
     "managementStatus": "active"
   },

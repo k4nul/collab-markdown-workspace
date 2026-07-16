@@ -4,12 +4,11 @@
   "projectId": "collab-markdown-workspace",
   "lifecycle": {
     "status": "active",
-    "reason": "Owner activated the single serialized collaborative Markdown MVP goal at the same highest priority as OneFlow."
+    "reason": "Owner activated the single serialized collaborative Markdown MVP goal at highest priority."
   },
-  "progressTracked": true,
+  "progressTracked": false,
   "priority": {
     "class": "highest",
-    "localBoostMustMatch": "oneflow",
     "activeGoalId": "team-collaborative-markdown-mvp"
   },
   "execution": {
