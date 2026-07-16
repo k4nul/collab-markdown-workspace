@@ -33,4 +33,3 @@ this repository.
 - completion requires executable frontend, backend, realtime, and browser E2E evidence
 
 Project direction and strict progress gates live under `docs/management/`.
-Private team Markdown collaboration workspace with real-time editing and restricted access
