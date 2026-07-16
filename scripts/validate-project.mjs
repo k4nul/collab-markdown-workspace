@@ -36,13 +36,33 @@ const automation = JSON.parse(fs.readFileSync("docs/management/AUTOMATION.json",
 const validation = JSON.parse(fs.readFileSync("docs/management/VALIDATION.json", "utf8"));
 
 const projectId = "collab-markdown-workspace";
+const managementFiles = {
+  managementIndex: "docs/management/INDEX.json",
+  project: "docs/management/PROJECT.json",
+  architecture: "docs/management/ARCHITECTURE.json",
+  plan: "docs/management/PLAN.json",
+  validation: "docs/management/VALIDATION.json",
+  policy: "docs/management/POLICY.json",
+  automation: "docs/management/AUTOMATION.json",
+  reviewFindings: "docs/management/REVIEW_FINDINGS.json"
+};
+
+const mappedManagementFiles = (map, context) => {
+  for (const [key, path] of Object.entries(managementFiles)) {
+    if (map?.[key] !== path) {
+      throw new Error(`${context} must map ${key} to ${path}`);
+    }
+  }
+};
 
 if (agents.kind !== "agent_map" || agents.project?.id !== projectId || agents.project?.root !== ".") {
   throw new Error("AGENTS.md must remain the collab-markdown-workspace agent map");
 }
+mappedManagementFiles(agents.map, "AGENTS.md");
 if (index.project?.id !== projectId || index.project?.root !== ".") {
   throw new Error("management index must identify the repository root consistently");
 }
+mappedManagementFiles(index.layout?.commonFiles, "management index");
 if (project.project?.id !== projectId || project.project?.root !== "." || project.project?.repositoryRoot !== ".") {
   throw new Error("project identity must identify this repository root consistently");
 }
