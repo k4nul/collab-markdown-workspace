@@ -23,6 +23,7 @@
     "docs/architecture.md",
     "docs/security.md",
     "docs/testing.md",
+    ".codex/workspace-pre-publish-command",
     "scripts/validate-project.mjs"
   ],
   "targetArchitecture": {

@@ -3,6 +3,8 @@ import fs from "node:fs";
 const requiredFiles = [
   "AGENTS.md",
   "README.md",
+  ".codex/README.md",
+  ".codex/workspace-pre-publish-command",
   "docs/product.md",
   "docs/architecture.md",
   "docs/security.md",

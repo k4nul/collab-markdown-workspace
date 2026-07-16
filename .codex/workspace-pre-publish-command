@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+node scripts/validate-project.mjs
+
+if [[ -f Front-End/package.json ]]; then
+  (
+    cd Front-End
+    npm run build
+    npm run lint
+    npm run test
+    npm run typecheck
+  )
+fi
+
+if [[ -f Back-End/Cargo.toml ]]; then
+  (cd Back-End && cargo test)
+fi
+
+if [[ -f scripts/verify-realtime.sh ]]; then
+  bash scripts/verify-realtime.sh
+fi
+
+if [[ -f scripts/run-e2e.sh ]]; then
+  bash scripts/run-e2e.sh
+fi
