@@ -8,14 +8,22 @@ open a shared page, write Markdown together in real time, and see safe rendered
 output. Anonymous users and users outside the configured team must not be able
 to read documents, mutate documents, or join collaboration WebSocket rooms.
 
-## MVP Scope
+## Product Scope
 
 - team-member login, logout, session expiry, and access control
 - shared Markdown pages with safe rendered output
 - realtime multi-user editing, awareness, and reconnect behavior
 - document list, create, rename, open, and delete flows
 - persisted collaborative snapshots and automatic save
+- structured page databases with table views and typed properties
+- document and block comment threads with replies and resolution
+- team-member mentions in documents and comments
+- inherited document access with explicit per-block viewer/editor overrides
 - browser-level proof with two authenticated users and one denied outsider
+
+Delivery remains phased: the secure collaborative Markdown core is implemented
+and verified first, followed by databases, comments, mentions, and block-level
+permissions. These features are required before the product is complete.
 
 ## Reuse Boundary
 

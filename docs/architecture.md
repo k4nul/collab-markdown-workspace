@@ -20,3 +20,11 @@ than unsynchronized browser state.
 
 The source project is read-only. Copy the smallest coherent baseline into this
 repository, then make all product-specific changes here.
+
+Add the extended product capabilities only after the collaboration core is
+verified. Databases store an ordered schema and page-backed rows. Comments and
+mentions reference stable document, block, user, and thread identifiers rather
+than editor positions. Block permissions inherit document access unless an
+explicit override exists. REST, WebSocket synchronization, rendered output,
+search, activity, and database queries must all use the same effective-access
+decision so hidden blocks cannot leak through a secondary path.

@@ -27,10 +27,10 @@
     "scripts/validate-project.mjs"
   ],
   "targetArchitecture": {
-    "frontend": "React, TypeScript, Vite, Tiptap, Yjs, safe Markdown rendering",
-    "backend": "Rust, Axum, Tokio, Yrs, session-backed team authorization",
+    "frontend": "React, TypeScript, Vite, Tiptap, Yjs, safe Markdown rendering, database tables, comments, mentions, and block permission controls",
+    "backend": "Rust, Axum, Tokio, Yrs, session-backed team and effective block authorization",
     "realtime": "Yjs/Yrs binary sync over authenticated WebSocket rooms",
-    "persistence": "repository-selected durable snapshot store behind the existing SnapshotStore boundary",
+    "persistence": "repository-selected durable store for collaborative snapshots, databases, comments, mentions, activity, and permission overrides",
     "sourceReference": "/home/k4nul/git/web/google-docs-clone",
     "sourceReferenceAccess": "read-only-copy-source"
   },
@@ -38,6 +38,8 @@
     "Front-End UI -> frontend auth/api/collaboration clients",
     "frontend clients -> documented HTTP and WebSocket contracts",
     "backend routes -> auth and collaboration services",
-    "collaboration services -> snapshot store"
+    "collaboration services -> snapshot store",
+    "database, comment, mention, activity, rendering, and search services -> effective-access service",
+    "effective-access service -> document membership and block permission store"
   ]
 }

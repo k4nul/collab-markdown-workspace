@@ -7,6 +7,9 @@
     "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
     "cd Back-End && cargo test",
     "bash scripts/verify-realtime.sh",
+    "bash scripts/verify-databases.sh",
+    "bash scripts/verify-discussion.sh",
+    "bash scripts/verify-block-permissions.sh",
     "bash scripts/run-e2e.sh"
   ],
   "progressCriteria": [
@@ -33,7 +36,7 @@
         "test -f Front-End/package.json && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck"
       ],
       "timeout": 600,
-      "weight": 20,
+      "weight": 15,
       "blocking": true,
       "nextAction": "Implement or repair the collaborative Markdown frontend and its focused tests."
     },
@@ -47,7 +50,7 @@
         "test -f Back-End/Cargo.toml && cd Back-End && cargo test"
       ],
       "timeout": 900,
-      "weight": 25,
+      "weight": 15,
       "blocking": true,
       "nextAction": "Implement or repair server-side sessions and team authorization boundaries."
     },
@@ -60,22 +63,61 @@
         "scripts/verify-realtime.sh"
       ],
       "timeout": 600,
-      "weight": 20,
+      "weight": 15,
       "blocking": true,
       "nextAction": "Implement the deterministic realtime collaboration verification script and fix convergence failures."
     },
     {
+      "id": "database_workflow_passes",
+      "label": "Page-backed database schemas, typed rows, persistence, and access filtering pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-databases.sh"
+      ],
+      "timeout": 600,
+      "weight": 10,
+      "blocking": true,
+      "nextAction": "Implement or repair database table behavior, typed properties, persistence, and authorization."
+    },
+    {
+      "id": "comments_and_mentions_pass",
+      "label": "Document and block comments, replies, resolution, team mentions, and activity pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-discussion.sh"
+      ],
+      "timeout": 600,
+      "weight": 10,
+      "blocking": true,
+      "nextAction": "Implement or repair authorized comment threads, mentions, and in-product activity."
+    },
+    {
+      "id": "block_permissions_pass",
+      "label": "Inherited and overridden block viewer/editor permissions pass at every boundary",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-block-permissions.sh"
+      ],
+      "timeout": 600,
+      "weight": 10,
+      "blocking": true,
+      "nextAction": "Implement or repair effective block access across REST, realtime, rendering, search, activity, comments, mentions, and databases."
+    },
+    {
       "id": "browser_team_workflow_passes",
-      "label": "Browser E2E proves team login, collaboration, rendering, persistence, logout, and outsider denial",
+      "label": "Browser E2E proves the complete workspace workflow and outsider denial",
       "type": "command_success",
       "command": [
         "bash",
         "scripts/run-e2e.sh"
       ],
       "timeout": 900,
-      "weight": 25,
+      "weight": 15,
       "blocking": true,
-      "nextAction": "Complete the browser-level team workflow and access-denial evidence."
+      "nextAction": "Complete browser evidence for collaboration, databases, comments, mentions, block permissions, and access denial."
     }
   ],
   "completionRule": "Overall progress reaches 100% only when every blocking behavior-level criterion passes; file presence and declared status are not completion evidence."

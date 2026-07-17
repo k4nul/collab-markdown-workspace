@@ -46,6 +46,10 @@
     "nonMemberDocumentAccess": "blocked",
     "restAuthorization": "required",
     "websocketAuthorization": "required",
+    "databaseAuthorization": "required",
+    "commentAuthorization": "required",
+    "mentionLookupScope": "team-members-only",
+    "blockPermissionEnforcement": "required-at-every-read-write-and-realtime-boundary",
     "markdownSanitization": "required",
     "productionDeployment": "owner-approval-required",
     "publicInternetExposure": "owner-approval-required"

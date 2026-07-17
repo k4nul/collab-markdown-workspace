@@ -3,13 +3,13 @@
   "kind": "project_plan",
   "projectId": "collab-markdown-workspace",
   "planningStatus": "active",
-  "direction": "Deliver the smallest secure team-only collaborative Markdown workspace by reusing the proven google-docs-clone collaboration core, then replacing its development token boundary with real login, session, team authorization, safe Markdown behavior, and strict browser evidence.",
+  "direction": "Deliver a secure Notion-style team workspace in verified phases: first reuse and secure the google-docs-clone collaboration core, then add structured page databases, comments, mentions, and block-level permissions with strict browser evidence.",
   "nextGoals": [
     {
       "id": "team-collaborative-markdown-mvp",
       "status": "active",
       "priority": "highest",
-      "summary": "Build and verify one private team workspace where authenticated members collaboratively edit Markdown pages in real time.",
+      "summary": "Build and verify one private team workspace where authenticated members collaboratively edit Markdown pages, use structured databases, discuss and mention teammates, and control access to individual blocks.",
       "executionMode": "single-task-serialized",
       "sourceBaseline": "/home/k4nul/git/web/google-docs-clone",
       "milestones": [
@@ -18,7 +18,12 @@
         "Require authenticated team membership for every document REST and WebSocket operation.",
         "Add Markdown authoring and sanitized rendering while preserving realtime convergence.",
         "Verify document persistence, reconnect behavior, and two-user collaboration.",
-        "Prove the complete workflow and outsider denial with browser-level E2E tests."
+        "Prove the secure collaborative Markdown core and outsider denial with browser-level E2E tests.",
+        "Add page-backed databases with a table view and text, number, select, checkbox, and date properties.",
+        "Add persisted document and block comment threads with replies and resolution.",
+        "Add team-member mentions in documents and comments with persisted in-product activity.",
+        "Add inherited document access and explicit per-block viewer/editor overrides enforced at every data boundary.",
+        "Prove databases, comments, mentions, and block permissions with focused integration and browser E2E tests."
       ],
       "acceptanceCriteria": [
         "Frontend unit, type, lint, and production build checks pass.",
@@ -26,16 +31,23 @@
         "Two authenticated team members converge on the same Markdown content after concurrent edits and reconnect.",
         "Rendered Markdown is sanitized against script, event-handler, and unsafe URL injection.",
         "An anonymous user and an authenticated non-member are denied document REST and WebSocket access.",
-        "A browser E2E suite proves login, page creation, collaborative editing, rendering, persistence, logout, and access denial."
+        "Database schemas and rows persist typed properties, remain page-backed, and never expose inaccessible referenced content.",
+        "Authorized members can create, reply to, and resolve document or block comments, while unauthorized users cannot observe or mutate threads.",
+        "Mentions resolve only team members, render in documents and comments, and create persisted in-product activity without leaking inaccessible targets.",
+        "Per-block viewer/editor overrides inherit document access by default and are enforced consistently across REST, WebSocket, rendering, search, activity, comments, mentions, and database references.",
+        "A browser E2E suite proves login, page creation, collaborative editing, rendering, persistence, databases, comments, mentions, block permission changes, logout, and access denial."
       ],
       "validation": [
         "node scripts/validate-project.mjs",
         "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
         "cd Back-End && cargo test",
         "bash scripts/verify-realtime.sh",
+        "bash scripts/verify-databases.sh",
+        "bash scripts/verify-discussion.sh",
+        "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Import and validate the minimal google-docs-clone collaboration baseline before adding new product behavior."
+      "nextAction": "Import and validate the minimal google-docs-clone collaboration baseline before implementing the required extended product phases."
     }
   ],
   "implementationRules": {
@@ -47,6 +59,6 @@
   },
   "automationGate": {
     "enabledByPresence": true,
-    "note": "This file enables highest-priority serialized workspace-maintainer implementation for the single active MVP goal."
+    "note": "This file enables highest-priority serialized workspace-maintainer implementation for the single active phased product goal."
   }
 }

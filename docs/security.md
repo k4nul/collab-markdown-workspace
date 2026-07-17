@@ -5,6 +5,14 @@
 - Sessions must expire server-side and logout must revoke the active session.
 - Every document REST route must verify the current user's team membership.
 - Every collaboration WebSocket handshake must verify the same membership.
+- Database schemas, rows, filters, and rendered cell values must be authorized
+  using the effective access of their page and referenced blocks.
+- Comment and mention reads and writes must verify access to their target
+  document or block. Mention lookup must return team members only.
+- Block permission overrides must be enforced server-side for REST, WebSocket,
+  rendering, search, comments, mentions, activity, and database references.
+  A denied block must not be disclosed through counts, titles, snippets, error
+  differences, or realtime updates.
 - Markdown source must never be treated as trusted HTML. The persisted
   collaborative snapshot is canonical and Markdown is derived at the editor,
   save, and rendering boundaries. Rendered output must treat raw HTML as text
