@@ -4,11 +4,11 @@
   "projectId": "collab-markdown-workspace",
   "lifecycle": {
     "status": "active",
-    "reason": "Owner activated the single serialized phased workspace goal, including databases, comments, mentions, and block permissions, at highest priority."
+    "reason": "Owner activated the serialized workspace goal as portfolio priority 2 after OneFlow."
   },
-  "progressTracked": false,
+  "progressTracked": true,
   "priority": {
-    "class": "highest",
+    "class": "priority-2",
     "activeGoalId": "team-collaborative-markdown-mvp"
   },
   "execution": {

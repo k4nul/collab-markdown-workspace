@@ -78,11 +78,17 @@ if (plan.implementationRules.maxConcurrentImplementationTasks !== 1 || plan.impl
 if (automation.execution?.maxConcurrentTasksForTarget !== 1 || automation.execution?.allowSameRepositoryParallelism !== false) {
   throw new Error("automation execution policy must remain serialized");
 }
+if (automation.progressTracked !== true) {
+  throw new Error("automation progress tracking must remain enabled");
+}
 const requiredCriterionIds = new Set([
   "managed_project_contract_passes",
-  "frontend_markdown_behavior_passes",
-  "backend_team_authorization_passes",
+  "frontend_collaboration_baseline_passes",
+  "frontend_dependency_audit_passes",
+  "backend_collaboration_baseline_passes",
   "realtime_collaboration_passes",
+  "backend_team_authorization_passes",
+  "markdown_authoring_security_passes",
   "database_workflow_passes",
   "comments_and_mentions_pass",
   "block_permissions_pass",
@@ -94,10 +100,10 @@ if (
   [...requiredCriterionIds].some((id) => !actualCriterionIds.has(id)) ||
   validation.progressCriteria.some((criterion) => criterion.blocking !== true)
 ) {
-  throw new Error("all eight strict progress criteria must remain blocking");
+  throw new Error("all eleven strict progress criteria must remain blocking");
 }
 if (validation.progressCriteria.reduce((total, criterion) => total + criterion.weight, 0) !== 100) {
   throw new Error("strict progress criteria weights must total 100");
 }
 
-console.log("managed project contract ok: one highest-priority serialized phased goal, eight blocking progress criteria");
+console.log("managed project contract ok: one highest-priority serialized phased goal, eleven blocking progress criteria");

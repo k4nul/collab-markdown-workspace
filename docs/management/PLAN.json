@@ -47,7 +47,7 @@
         "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Import and validate the minimal google-docs-clone collaboration baseline before implementing the required extended product phases."
+      "nextAction": "Import and validate the secure backend collaboration baseline after the frontend baseline is verified."
     }
   ],
   "implementationRules": {

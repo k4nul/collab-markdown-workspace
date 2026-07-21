@@ -5,8 +5,10 @@
   "commands": [
     "node scripts/validate-project.mjs",
     "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
+    "npm audit --prefix Front-End --audit-level=high",
     "cd Back-End && cargo test",
     "bash scripts/verify-realtime.sh",
+    "bash scripts/verify-markdown.sh",
     "bash scripts/verify-databases.sh",
     "bash scripts/verify-discussion.sh",
     "bash scripts/verify-block-permissions.sh",
@@ -27,8 +29,8 @@
       "nextAction": "Repair management files and required product documentation before implementation."
     },
     {
-      "id": "frontend_markdown_behavior_passes",
-      "label": "Frontend Markdown editor, rendering, type, lint, test, and build checks pass",
+      "id": "frontend_collaboration_baseline_passes",
+      "label": "Frontend collaboration baseline unit, type, lint, and production build checks pass",
       "type": "command_success",
       "command": [
         "bash",
@@ -36,13 +38,13 @@
         "test -f Front-End/package.json && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck"
       ],
       "timeout": 600,
-      "weight": 15,
+      "weight": 10,
       "blocking": true,
-      "nextAction": "Implement or repair the collaborative Markdown frontend and its focused tests."
+      "nextAction": "Import or repair the verified collaboration frontend baseline before adding Markdown behavior."
     },
     {
-      "id": "backend_team_authorization_passes",
-      "label": "Backend login, session, team, document, and WebSocket authorization tests pass",
+      "id": "backend_collaboration_baseline_passes",
+      "label": "Backend collaboration baseline unit and integration tests pass",
       "type": "command_success",
       "command": [
         "bash",
@@ -50,9 +52,9 @@
         "test -f Back-End/Cargo.toml && cd Back-End && cargo test"
       ],
       "timeout": 900,
-      "weight": 15,
+      "weight": 10,
       "blocking": true,
-      "nextAction": "Implement or repair server-side sessions and team authorization boundaries."
+      "nextAction": "Import a minimal backend collaboration baseline without the rejected authentication or storage shims, then pass its tests."
     },
     {
       "id": "realtime_collaboration_passes",
@@ -68,6 +70,19 @@
       "nextAction": "Implement the deterministic realtime collaboration verification script and fix convergence failures."
     },
     {
+      "id": "backend_team_authorization_passes",
+      "label": "Backend login, expiry, team isolation, document, and WebSocket authorization pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-team-authorization.sh"
+      ],
+      "timeout": 900,
+      "weight": 5,
+      "blocking": true,
+      "nextAction": "Implement secure password hashing, expiring server-side sessions, team isolation, and authorization-before-lookup behavior with focused tests."
+    },
+    {
       "id": "database_workflow_passes",
       "label": "Page-backed database schemas, typed rows, persistence, and access filtering pass",
       "type": "command_success",
@@ -79,6 +94,19 @@
       "weight": 10,
       "blocking": true,
       "nextAction": "Implement or repair database table behavior, typed properties, persistence, and authorization."
+    },
+    {
+      "id": "markdown_authoring_security_passes",
+      "label": "Collaborative Markdown authoring, canonical persistence, and sanitized rendering pass",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-markdown.sh"
+      ],
+      "timeout": 600,
+      "weight": 10,
+      "blocking": true,
+      "nextAction": "Implement canonical collaborative Markdown authoring and sanitized rendering with focused tests."
     },
     {
       "id": "comments_and_mentions_pass",
@@ -115,9 +143,25 @@
         "scripts/run-e2e.sh"
       ],
       "timeout": 900,
-      "weight": 15,
+      "weight": 10,
       "blocking": true,
       "nextAction": "Complete browser evidence for collaboration, databases, comments, mentions, block permissions, and access denial."
+    },
+    {
+      "id": "frontend_dependency_audit_passes",
+      "label": "Frontend dependency graph has no high-or-critical known vulnerabilities",
+      "type": "command_success",
+      "command": [
+        "npm",
+        "audit",
+        "--prefix",
+        "Front-End",
+        "--audit-level=high"
+      ],
+      "timeout": 180,
+      "weight": 0,
+      "blocking": true,
+      "nextAction": "Review and update the minimum affected frontend dependencies and lockfile, then rerun the high-severity audit."
     }
   ],
   "completionRule": "Overall progress reaches 100% only when every blocking behavior-level criterion passes; file presence and declared status are not completion evidence."
