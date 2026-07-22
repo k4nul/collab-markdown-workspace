@@ -378,7 +378,7 @@ describe('EditorShell', () => {
     await waitFor(() =>
       expect(screen.getAllByText('Realtime sync active')).not.toHaveLength(0),
     );
-    expect(screen.getByText('Autosave ready')).toBeInTheDocument();
+    expect(screen.getByText('Sync ready')).toBeInTheDocument();
     expect(screen.queryByText('connected')).not.toBeInTheDocument();
     expect(screen.queryByText('3')).not.toBeInTheDocument();
     await waitFor(() =>
@@ -564,14 +564,14 @@ describe('EditorShell', () => {
     });
 
     expect(editor.on).toHaveBeenCalledWith('update', expect.any(Function));
-    expect(screen.getByText('Autosave ready')).toBeInTheDocument();
+    expect(screen.getByText('Sync ready')).toBeInTheDocument();
 
     act(() => {
       editor.emitUpdate();
     });
 
     expect(screen.getByText('Typing')).toBeInTheDocument();
-    expect(screen.getByText('Saving changes')).toBeInTheDocument();
+    expect(screen.getByText('Syncing changes')).toBeInTheDocument();
     expect(onCollaborationChange).toHaveBeenLastCalledWith(
       expect.objectContaining({
         isCurrentUserTyping: true,
@@ -579,14 +579,11 @@ describe('EditorShell', () => {
       }),
     );
 
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-
-    expect(screen.getByText('Changes saved')).toBeInTheDocument();
+    expect(screen.queryByText('Changes saved')).not.toBeInTheDocument();
+    expect(screen.getByText('Syncing changes')).toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(700);
+      vi.advanceTimersByTime(1_200);
     });
 
     expect(screen.getByText('Idle')).toBeInTheDocument();

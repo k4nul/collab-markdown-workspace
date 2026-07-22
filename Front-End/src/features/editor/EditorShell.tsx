@@ -1,12 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import {
@@ -24,8 +18,6 @@ import {
   INITIAL_EDITOR_CONTENT,
 } from './editorExtensions';
 import { EditorToolbar } from './EditorToolbar';
-
-const AUTOSAVE_SETTLED_DELAY_MS = 500;
 
 export interface CollaborationSnapshot {
   activeCollaborators: Array<{
@@ -58,7 +50,6 @@ type AutosaveStatus =
   | 'local-only'
   | 'paused'
   | 'ready'
-  | 'saved'
   | 'saving';
 
 function getConnectionMode(status: ProviderConnectionStatus) {
@@ -102,11 +93,7 @@ function getAutosaveStatus(
 
 function getAutosaveLabel(status: AutosaveStatus) {
   if (status === 'saving') {
-    return 'Saving changes';
-  }
-
-  if (status === 'saved') {
-    return 'Changes saved';
+    return 'Syncing changes';
   }
 
   if (status === 'paused') {
@@ -121,11 +108,11 @@ function getAutosaveLabel(status: AutosaveStatus) {
     return 'Local draft only';
   }
 
-  return 'Autosave ready';
+  return 'Sync ready';
 }
 
 function getAutosaveTone(status: AutosaveStatus) {
-  if (status === 'saved' || status === 'ready') {
+  if (status === 'ready') {
     return 'success';
   }
 
@@ -192,14 +179,6 @@ export function EditorShell({
   const visibleAutosaveStatus = connection.provider
     ? autosaveStatus
     : 'local-only';
-  const autosaveTimeoutRef = useRef<number | null>(null);
-  const clearAutosaveTimeout = useCallback(() => {
-    if (autosaveTimeoutRef.current !== null) {
-      window.clearTimeout(autosaveTimeoutRef.current);
-      autosaveTimeoutRef.current = null;
-    }
-  }, []);
-
   const editor = useEditor(
     {
       content: INITIAL_EDITOR_CONTENT,
@@ -234,13 +213,10 @@ export function EditorShell({
     const unsubscribeStatus = provider.onStatusChange((status) => {
       connectionStatusRef.current = status;
       setConnectionStatus(status);
-      if (status !== 'connected') {
-        clearAutosaveTimeout();
-      }
       setAutosaveStatus((currentStatus) => {
         if (
           status === 'connected' &&
-          (currentStatus === 'saving' || currentStatus === 'saved')
+          currentStatus === 'saving'
         ) {
           return currentStatus;
         }
@@ -282,7 +258,7 @@ export function EditorShell({
       unsubscribeStatus();
       provider.awareness.off('change', updateCollaborators);
     };
-  }, [clearAutosaveTimeout, connection, user]);
+  }, [connection, user]);
 
   useEffect(() => {
     connectCollaborationConnection(connection);
@@ -310,14 +286,9 @@ export function EditorShell({
 
       setLastSyncedAt(new Date().toLocaleTimeString());
       setIsCurrentUserTyping(true);
-      clearAutosaveTimeout();
 
       if (currentConnectionStatus === 'connected') {
         setAutosaveStatus('saving');
-        autosaveTimeoutRef.current = window.setTimeout(() => {
-          autosaveTimeoutRef.current = null;
-          setAutosaveStatus('saved');
-        }, AUTOSAVE_SETTLED_DELAY_MS);
       } else {
         setAutosaveStatus(getAutosaveStatus(currentConnectionStatus, true));
       }
@@ -337,13 +308,12 @@ export function EditorShell({
     return () => {
       editor.off('update', handleUpdate);
       markTypingStopped();
-      clearAutosaveTimeout();
       if (typingTimeoutRef.current !== null) {
         window.clearTimeout(typingTimeoutRef.current);
         typingTimeoutRef.current = null;
       }
     };
-  }, [clearAutosaveTimeout, connection.provider, editor]);
+  }, [connection.provider, editor]);
 
   useEffect(() => {
     if (!onEditorReady) {
