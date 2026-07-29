@@ -170,10 +170,13 @@ React + TypeScript + Vite 기반의 collaborative editor 프론트엔드 저장�
 
 API와 WebSocket 기본값은 현재 브라우저가 접속한 origin을 사용합니다. `VITE_API_TOKEN`은 backend `API_TOKEN`과 같은 값이며, 문서 목록과 문서 생성 요청에 사용됩니다. 문서 생성 뒤에는 응답의 `credentials.access_token`을 브라우저 `localStorage`에 저장하고, 상세 조회/제목 변경/WebSocket 연결에 재사용합니다.
 
+`VITE_API_TOKEN`은 browser JavaScript에 포함되므로 실제 secret을 예제에 넣지 않습니다. loopback backend를 시작할 때 명시적으로 생성한 32자 이상 `API_TOKEN`과 같은 값을 로컬 `.env`에 설정해야 합니다.
+
 ```bash
 # optional, only needed when the backend is not served through the same origin
 VITE_API_BASE_URL=http://localhost:4000/api
-VITE_API_TOKEN=dev-admin-token
+# Set this to the same explicitly generated 32+ character API_TOKEN.
+VITE_API_TOKEN=
 VITE_WS_URL=ws://localhost:4000
 ```
 
@@ -287,10 +290,11 @@ npm run preview
 협업 연결이 안 붙으면 아래 순서로 확인합니다.
 
 1. 백엔드가 `http://localhost:4000`에서 실행 중인지 확인
-2. 프런트 `.env`에 아래 값이 들어있는지 확인
+2. 프런트 `.env`에 backend 시작 시 생성한 같은 32자 이상 `API_TOKEN` 값이 들어있는지 확인
 
 ```bash
 VITE_API_BASE_URL=http://localhost:4000/api
+VITE_API_TOKEN=<same generated API_TOKEN>
 VITE_WS_URL=ws://localhost:4000
 ```
 
