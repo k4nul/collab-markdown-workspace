@@ -1453,6 +1453,91 @@ mod tests {
     use yrs::{Any, GetString, Text, types::Attrs};
 
     #[test]
+    fn two_in_process_clients_relay_updates_and_reconnect_from_persisted_snapshot() {
+        let data_directory =
+            std::env::temp_dir().join(format!("collab-yjs-relay-test-{}", Uuid::new_v4()));
+        let document_id = Uuid::new_v4();
+        let store = DocumentStore::open(&data_directory).unwrap();
+        let room = Room::default();
+        let source_connection = Uuid::new_v4();
+        let peer_connection = Uuid::new_v4();
+        let (source_sender, mut source_messages) = mpsc::channel(1);
+        let (peer_sender, mut peer_messages) = mpsc::channel(1);
+        room.register(source_connection, source_sender).unwrap();
+        room.register(peer_connection, peer_sender).unwrap();
+        store
+            .insert(StoredDocument::new(
+                document_id,
+                Some("Two client relay".to_owned()),
+            ))
+            .unwrap();
+
+        let source = Doc::with_client_id(1);
+        let content = source.get_or_insert_text("content");
+        let update = {
+            let mut transaction = source.transact_mut();
+            content.push(&mut transaction, "relay survives reconnect");
+            transaction.encode_update_v1()
+        };
+        let payload = YjsMessage::Sync(SyncMessage::Update(update)).encode_v1();
+
+        assert!(matches!(
+            process_yjs_message(&store, &room, document_id, source_connection, &payload,),
+            Ok(YjsMessageDisposition::Broadcast)
+        ));
+        room.broadcast(source_connection, payload);
+        assert!(source_messages.try_recv().is_err());
+        let relayed = peer_messages
+            .try_recv()
+            .expect("a peer must receive the validated source update");
+        let YjsMessage::Sync(SyncMessage::Update(relayed_update)) =
+            YjsMessage::decode_v1(&relayed).unwrap()
+        else {
+            panic!("the room must relay a Yjs update");
+        };
+        let peer = Doc::new();
+        peer.transact_mut()
+            .apply_update(Update::decode_v1(&relayed_update).unwrap());
+        assert_eq!(
+            peer.get_or_insert_text("content")
+                .get_string(&peer.transact()),
+            "relay survives reconnect"
+        );
+
+        drop(store);
+        let restarted = DocumentStore::open(&data_directory).unwrap();
+        let sync_request =
+            YjsMessage::Sync(SyncMessage::SyncStep1(StateVector::default())).encode_v1();
+        let YjsMessageDisposition::Reply(replies) = process_yjs_message(
+            &restarted,
+            &room,
+            document_id,
+            peer_connection,
+            &sync_request,
+        )
+        .unwrap() else {
+            panic!("a reconnect must receive the persisted snapshot");
+        };
+        let YjsMessage::Sync(SyncMessage::SyncStep2(snapshot)) =
+            YjsMessage::decode_v1(&replies[0]).unwrap()
+        else {
+            panic!("the reconnect response must contain a Yjs snapshot");
+        };
+        let reconnected = Doc::new();
+        reconnected
+            .transact_mut()
+            .apply_update(Update::decode_v1(&snapshot).unwrap());
+        assert_eq!(
+            reconnected
+                .get_or_insert_text("content")
+                .get_string(&reconnected.transact()),
+            "relay survives reconnect"
+        );
+
+        std::fs::remove_dir_all(data_directory).unwrap();
+    }
+
+    #[test]
     fn valid_yjs_updates_are_compacted_and_restored_after_restart() {
         let data_directory =
             std::env::temp_dir().join(format!("collab-yjs-test-{}", Uuid::new_v4()));
