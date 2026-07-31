@@ -56,3 +56,9 @@ Run the baseline tests:
 ```bash
 cargo test
 ```
+
+Run the focused realtime evidence gate from the repository root:
+
+```bash
+bash scripts/verify-realtime.sh
+```

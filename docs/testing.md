@@ -24,6 +24,11 @@ The final gate must cover:
 The commands in `docs/management/VALIDATION.json` are the source of truth. A
 missing implementation command is a blocker, not a reason to report progress as complete.
 
+Run `bash scripts/verify-realtime.sh` to exercise the collaboration baseline's
+live two-client WebSocket relay and its restart/reconnect snapshot recovery
+checks. The verifier uses Cargo offline mode so it fails explicitly when the
+required local Rust dependency cache is unavailable.
+
 The imported backend baseline has a focused `cargo test --offline` suite that
 proves unauthenticated creation is rejected, incorrect document credentials do
 not disclose a document, authenticated updates preserve the frontend API
