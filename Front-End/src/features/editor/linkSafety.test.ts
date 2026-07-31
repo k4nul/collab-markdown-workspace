@@ -15,11 +15,21 @@ describe('editor link safety', () => {
     );
   });
 
-  it('rejects scriptable, file, relative, and malformed links', () => {
+  it('accepts relative document links without treating protocol-relative URLs as local', () => {
+    expect(isSafeEditorLinkHref('/docs/local')).toBe(true);
+    expect(isSafeEditorLinkHref('./review-notes')).toBe(true);
+    expect(isSafeEditorLinkHref('../team/brief?view=full#decisions')).toBe(true);
+    expect(isSafeEditorLinkHref('notes/plan')).toBe(true);
+    expect(isSafeEditorLinkHref('#open-questions')).toBe(true);
+    expect(isSafeEditorLinkHref('//untrusted.example/docs')).toBe(false);
+    expect(isSafeEditorLinkHref('\\untrusted.example\\docs')).toBe(false);
+    expect(isSafeEditorLinkHref('\\\\untrusted.example\\docs')).toBe(false);
+  });
+
+  it('rejects scriptable, file, and malformed links', () => {
     expect(isSafeEditorLinkHref('javascript:alert(1)')).toBe(false);
     expect(isSafeEditorLinkHref('data:text/html,<p>test</p>')).toBe(false);
     expect(isSafeEditorLinkHref('file:///etc/passwd')).toBe(false);
-    expect(isSafeEditorLinkHref('/docs/local')).toBe(false);
     expect(isSafeEditorLinkHref('https://')).toBe(false);
   });
 });
