@@ -23,3 +23,34 @@ The final gate must cover:
 
 The commands in `docs/management/VALIDATION.json` are the source of truth. A
 missing implementation command is a blocker, not a reason to report progress as complete.
+
+The imported backend baseline has a focused `cargo test --offline` suite that
+proves unauthenticated creation is rejected, incorrect document credentials do
+not disclose a document, authenticated updates preserve the frontend API
+contract, document metadata survives a restart, WebSocket handshakes deny
+missing or incorrect credentials, and the direct local Vite CORS preflight is
+restricted to approved origins. It also contains Yrs validation coverage that
+persists a real Yjs update, reloads it after restart, and completes the server
+sync-step-2 plus sync-step-1 handshake that returns offline client state. It
+also proves that out-of-order Yjs updates and delete sets remain durable through
+restart and are applied when their predecessors arrive without duplicate journal growth, that
+duplicate updates do not refresh document metadata or relay, that malformed
+loopback-lookalike Host authorities are rejected, and that awareness queries return current
+presence and disconnects remove it, ignores equal-clock non-null awareness
+replacements, and that persistence does not follow the
+legacy predictable temporary-file path. It rejects malformed or cross-connection
+awareness updates before they mutate room state, and it rejects oversized Yjs
+update client and nested collection counts before the decoder allocates. It also
+proves formatted and link-bearing rich-text updates pass the preflight, while
+invalid UTF-8 and overflowing update/delete clocks are rejected before Yrs
+decodes them. The public backend boundary
+tests reject short or whitespace-only admin tokens in both state constructors
+and prove `serve` rejects a non-loopback address before it can bind a listener.
+Durability writes sync both the temporary snapshot file and its parent directory
+after the atomic rename on Unix. The live WebSocket test also
+proves a late joiner receives retained awareness before relaying and applying a
+real Yjs update, confirms that the document timestamp advances, and requires a
+loopback listener. A restricted environment reports that missing capability as
+an explicit test failure instead of a passing skip. It is only the baseline
+criterion: the later team-session, multi-user browser evidence, and product
+milestones remain independently blocking.
