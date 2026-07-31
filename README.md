@@ -33,6 +33,32 @@ this repository, but automation must not modify the source project. Product
 changes, authentication, Markdown behavior, tests, and documentation belong in
 this repository.
 
+## Current Backend Baseline
+
+`Back-End/` provides the minimum Rust/Axum collaboration baseline required by
+the frontend: health, document list/create/detail/update routes, per-document
+credentials, durable local metadata/snapshots, and an authorization-first Yjs/Yrs
+WebSocket synchronization endpoint. It validates bounded sync messages,
+decoder-facing UTF-8 and rich-text JSON fields, plus update clock arithmetic, writes
+compact snapshots atomically before broadcasting updates, retains only bounded
+unresolved out-of-order Yjs updates until their predecessors arrive, ignores
+duplicate updates, and returns/removes
+validated, connection-owned room awareness state for joining and disconnecting
+clients. State writes use a new private temporary file, sync its contents, and
+sync the parent directory after replacement on Unix, so an acknowledged
+snapshot rename is crash-durable and an existing predictable temporary path
+cannot be followed. The public state constructors reject empty, whitespace-only,
+and shorter-than-32-character admin tokens; `serve` itself rejects non-loopback
+binds before opening a listener, while the HTTP layer only accepts exact
+loopback Host authorities with an optional numeric port. The service allows only the local Vite development origins for
+direct browser and WebSocket requests. The WebSocket transport
+rejects frames and messages larger than 256 KiB before application handling, and
+persisted content changes refresh document metadata used by the frontend's
+recent-document ordering.
+It does not yet satisfy the planned team-session boundary. Run its focused
+baseline checks with `cd Back-End && cargo test --offline` when the local Cargo
+cache is available.
+
 ## Delivery Rules
 
 - workspace-maintainer runs one implementation task at a time for this target
