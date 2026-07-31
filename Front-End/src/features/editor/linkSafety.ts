@@ -1,10 +1,27 @@
 const SAFE_EDITOR_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+const RELATIVE_LINK_BASE = 'https://relative-link.invalid';
+
+function isSafeRelativeEditorLinkHref(href: string) {
+  if (/^(?:\/\/|\\)/.test(href)) {
+    return false;
+  }
+
+  try {
+    return new URL(href, RELATIVE_LINK_BASE).origin === RELATIVE_LINK_BASE;
+  } catch {
+    return false;
+  }
+}
 
 export function isSafeEditorLinkHref(value?: string | null) {
   const href = value?.trim();
 
   if (!href) {
     return false;
+  }
+
+  if (!/^[a-z][a-z\d+.-]*:/i.test(href)) {
+    return isSafeRelativeEditorLinkHref(href);
   }
 
   try {
