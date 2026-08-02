@@ -30,6 +30,8 @@ API_TOKEN="$(openssl rand -hex 32)" cargo run
 The server rejects non-loopback `HOST` values, including `0.0.0.0`, and rejects
 non-loopback HTTP `Host` headers. Startup fails unless `API_TOKEN` is explicitly
 configured with at least 32 characters; it never supplies a predictable default.
+Malformed `HOST` or `PORT` values also fail startup rather than panicking or
+silently selecting the default port.
 Only direct Vite requests and WebSocket upgrades from `http://localhost:5173`
 or `http://127.0.0.1:5173` are accepted. `COLLAB_DATA_DIR` defaults to `./data`
 and stores metadata, document credentials, compact validated Yjs snapshots, and
