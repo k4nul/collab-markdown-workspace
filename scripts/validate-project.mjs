@@ -106,4 +106,15 @@ if (validation.progressCriteria.reduce((total, criterion) => total + criterion.w
   throw new Error("strict progress criteria weights must total 100");
 }
 
+const packageValidationCommands = [
+  "node scripts/validate-project.mjs",
+  "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
+  "npm audit --prefix Front-End --audit-level=high",
+  "cd Back-End && cargo test",
+  "bash scripts/verify-realtime.sh"
+];
+if (JSON.stringify(validation.commands) !== JSON.stringify(packageValidationCommands)) {
+  throw new Error("package validation commands must cover only the implemented baseline");
+}
+
 console.log("managed project contract ok: one highest-priority serialized phased goal, eleven blocking progress criteria");
