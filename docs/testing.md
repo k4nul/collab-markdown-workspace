@@ -21,8 +21,13 @@ The final gate must cover:
 8. browser E2E for two authorized users plus anonymous and non-member denial,
    covering databases, comments, mentions, and block permission changes.
 
-The commands in `docs/management/VALIDATION.json` are the source of truth. A
-missing implementation command is a blocker, not a reason to report progress as complete.
+`docs/management/VALIDATION.json` separates package validation from product
+completion. Its top-level `commands` are the runnable regression gate for the
+implemented baseline and publishable work packages. Its blocking
+`progressCriteria` are the source of truth for full product completion. A
+missing focused command for a planned capability remains a completion blocker;
+it must not be added to the incremental publish gate until the capability and
+its behavior-level evidence exist.
 
 Run `bash scripts/verify-realtime.sh` to exercise a deterministic in-process
 two-client relay plus persisted reconnect, followed by the live two-client
