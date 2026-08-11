@@ -28,6 +28,11 @@
       "acceptanceCriteria": [
         "Frontend unit, type, lint, and production build checks pass.",
         "Backend unit and integration tests pass for login, logout, expiry, team isolation, document authorization, and WebSocket authorization.",
+        "The session migration preserves a working frontend contract in the same package; list, create, edit, reconnect, and collaboration flows never depend on a credential shape removed by the backend.",
+        "Logout and session expiry revoke already-upgraded WebSocket writers, not only later REST requests or new handshakes.",
+        "Existing durable documents have an explicit, tested team migration path and remain accessible to their authorized owner after upgrade.",
+        "The shipped runtime accepts the same multi-member and multi-team configuration exercised by authorization tests.",
+        "Authorization verification runs the complete named test binary and fails when the expected tests are absent; filtered zero-test success is not accepted.",
         "Two authenticated team members converge on the same Markdown content after concurrent edits and reconnect.",
         "Rendered Markdown is sanitized against script, event-handler, and unsafe URL injection.",
         "An anonymous user and an authenticated non-member are denied document REST and WebSocket access.",
@@ -47,7 +52,7 @@
         "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Import and validate the secure backend collaboration baseline after the frontend baseline is verified."
+      "nextAction": "Implement one compatibility-preserving full-stack session slice: migrate the frontend and backend credential contract together, revoke open WebSockets on logout or expiry, preserve legacy document access through an explicit team migration, support runtime multi-member configuration, and validate the complete authorization test binary without name filters."
     }
   ],
   "implementationRules": {

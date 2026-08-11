@@ -70,12 +70,13 @@
       "type": "command_success",
       "command": [
         "bash",
-        "scripts/verify-team-authorization.sh"
+        "-lc",
+        "cd Back-End && cargo test --offline --test api"
       ],
       "timeout": 900,
       "weight": 5,
       "blocking": true,
-      "nextAction": "Implement secure password hashing, expiring server-side sessions, team isolation, and authorization-before-lookup behavior with focused tests."
+      "nextAction": "Implement the backend and frontend session contract in one compatible slice; require open-WebSocket revocation, legacy-document team migration, runtime multi-member configuration, and the complete API integration test binary so zero matched tests cannot pass."
     },
     {
       "id": "database_workflow_passes",
