@@ -117,4 +117,9 @@ if (JSON.stringify(validation.commands) !== JSON.stringify(packageValidationComm
   throw new Error("package validation commands must cover only the implemented baseline");
 }
 
+const publishCommand = fs.readFileSync(".codex/workspace-pre-publish-command", "utf8");
+if (publishCommand.includes("scripts/run-e2e.sh")) {
+  throw new Error("incremental publish command must not run completion-only browser E2E");
+}
+
 console.log("managed project contract ok: one highest-priority serialized phased goal, eleven blocking progress criteria");
