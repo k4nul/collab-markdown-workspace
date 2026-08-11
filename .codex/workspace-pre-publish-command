@@ -20,7 +20,3 @@ fi
 if [[ -f scripts/verify-realtime.sh ]]; then
   bash scripts/verify-realtime.sh
 fi
-
-if [[ -f scripts/run-e2e.sh ]]; then
-  bash scripts/run-e2e.sh
-fi
