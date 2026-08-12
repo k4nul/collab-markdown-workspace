@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/shared/config/env', () => ({
   appEnv: {
     apiBaseUrl: 'http://localhost:4000/api',
-    apiToken: 'dev-admin-token',
     wsUrl: 'ws://localhost:4000',
   },
 }));
@@ -141,15 +140,12 @@ describe('HomePage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('creates a backend document, stores its credential, and opens it', async () => {
+  it('creates a backend document through the session client and opens it', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ documents: [] }))
       .mockResolvedValueOnce(
         jsonResponse({
-          credentials: {
-            access_token: 'created-doc-token',
-          },
           document: {
             id: '77777777-7777-4777-8777-777777777777',
             title: 'Untitled document',
@@ -176,11 +172,12 @@ describe('HomePage', () => {
       'http://localhost:4000/api/documents',
       expect.objectContaining({
         body: JSON.stringify({ title: 'Untitled document' }),
+        credentials: 'include',
         method: 'POST',
       }),
     );
     expect(
       window.localStorage.getItem('realtime-docs.document-credentials.v1'),
-    ).toContain('created-doc-token');
+    ).toBeNull();
   });
 });

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import {
   createBackendDocument,
   listBackendDocuments,
 } from '@/lib/api/documents';
+import { login } from '@/lib/api/session';
 import { mockDocuments } from '@/features/documents/mockDocuments';
 import { appEnv } from '@/shared/config/env';
 import type { DocumentSummary } from '@/shared/types/document';
@@ -77,9 +79,12 @@ export function HomePage() {
   const [listError, setListError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginForm, setLoginForm] = useState({ password: '', userId: 'local-admin' });
   const [searchQuery, setSearchQuery] = useState('');
   const canCreateBackendDocument = useMemo(
-    () => Boolean(appEnv.apiBaseUrl && appEnv.apiToken && appEnv.wsUrl),
+    () => Boolean(appEnv.apiBaseUrl && appEnv.wsUrl),
     [],
   );
   const filteredDocuments = useMemo(() => {
@@ -142,6 +147,21 @@ export function HomePage() {
     }
   }
 
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSigningIn(true);
+    setLoginError(null);
+    try {
+      await login(loginForm.userId, loginForm.password);
+      setLoginForm((current) => ({ ...current, password: '' }));
+      await loadDocuments();
+    } catch (error) {
+      setLoginError(getErrorMessage(error, 'Unable to sign in.'));
+    } finally {
+      setIsSigningIn(false);
+    }
+  }
+
   return (
     <PageLayout
       eyebrow="Documents"
@@ -166,6 +186,40 @@ export function HomePage() {
           description={createError}
           title="Unable to create document"
         />
+      ) : null}
+
+      {listError ? (
+        <Card>
+          <form className="credential-form" onSubmit={handleLogin}>
+            <p className="section-kicker">Team session</p>
+            <h2>Sign in to your workspace</h2>
+            <label className="credential-form__field">
+              <span>User ID</span>
+              <input
+                autoComplete="username"
+                value={loginForm.userId}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, userId: event.target.value }))
+                }
+              />
+            </label>
+            <label className="credential-form__field">
+              <span>Password</span>
+              <input
+                autoComplete="current-password"
+                type="password"
+                value={loginForm.password}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, password: event.target.value }))
+                }
+              />
+            </label>
+            {loginError ? <p className="error-copy">{loginError}</p> : null}
+            <Button disabled={isSigningIn} type="submit">
+              {isSigningIn ? 'Signing in...' : 'Sign in'}
+            </Button>
+          </form>
+        </Card>
       ) : null}
 
       <Card className="document-toolbar">

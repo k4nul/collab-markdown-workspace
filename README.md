@@ -37,7 +37,7 @@ this repository.
 
 `Back-End/` provides the minimum Rust/Axum collaboration baseline required by
 the frontend: health, document list/create/detail/update routes, per-document
-credentials, durable local metadata/snapshots, and an authorization-first Yjs/Yrs
+server-side team sessions, durable local metadata/snapshots, and an authorization-first Yjs/Yrs
 WebSocket synchronization endpoint. It validates bounded sync messages,
 decoder-facing UTF-8 and rich-text JSON fields, plus update clock arithmetic, writes
 compact snapshots atomically before broadcasting updates, retains only bounded
@@ -55,8 +55,9 @@ direct browser and WebSocket requests. The WebSocket transport
 rejects frames and messages larger than 256 KiB before application handling, and
 persisted content changes refresh document metadata used by the frontend's
 recent-document ordering.
-It does not yet satisfy the planned team-session boundary. Run its focused
-baseline checks with `cd Back-End && cargo test --offline` when the local Cargo
+Session login, document REST, and WebSocket upgrades share the same team
+authorization decision; logout and expiry revoke open socket writers. Run its
+focused checks with `cd Back-End && cargo test --offline` when the local Cargo
 cache is available.
 
 ## Delivery Rules

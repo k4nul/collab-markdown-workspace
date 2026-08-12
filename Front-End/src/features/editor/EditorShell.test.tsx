@@ -63,11 +63,9 @@ const collaborationMock = vi.hoisted(() => {
 
   const createCollaborationConnection = vi.fn(
     ({
-      accessToken,
       roomId,
       serverUrl,
     }: {
-      accessToken?: string | null;
       roomId: string;
       serverUrl: string | null;
     }) => {
@@ -82,10 +80,6 @@ const collaborationMock = vi.hoisted(() => {
         let awarenessStates = new Map<number, AwarenessState>();
         const unsubscribeStatus = vi.fn(() => undefined);
         const normalizedServerUrl = serverUrl.replace(/\/+$/, '');
-        const tokenQuery = accessToken
-          ? `?access_token=${encodeURIComponent(accessToken)}`
-          : '';
-
         provider = {
           awareness: {
             getStates: vi.fn(() => awarenessStates),
@@ -134,7 +128,7 @@ const collaborationMock = vi.hoisted(() => {
           unsubscribeStatus,
           url: `${normalizedServerUrl}/ws/${encodeURIComponent(
             normalizedRoomId,
-          )}${tokenQuery}`,
+          )}`,
           wsconnected: false,
           wsconnecting: true,
         };
@@ -154,15 +148,10 @@ const collaborationMock = vi.hoisted(() => {
     },
   );
 
-  const redactAccessToken = vi.fn((url: string) =>
-    url.replace(/([?&]access_token=)[^&]+/i, '$1%5Bredacted%5D'),
-  );
-
   return {
     connectCollaborationConnection,
     connections,
     createCollaborationConnection,
-    redactAccessToken,
     scheduleCollaborationConnectionDestroy,
   };
 });
@@ -197,7 +186,6 @@ vi.mock('@/lib/collab/connection', () => ({
     collaborationMock.connectCollaborationConnection,
   createCollaborationConnection:
     collaborationMock.createCollaborationConnection,
-  redactAccessToken: collaborationMock.redactAccessToken,
   scheduleCollaborationConnectionDestroy:
     collaborationMock.scheduleCollaborationConnectionDestroy,
 }));
@@ -263,7 +251,6 @@ function renderEditorShell(
 
   const view = render(
     <EditorShell
-      documentAccessToken="doc-token"
       docId="team-room"
       realtimeServerUrl="ws://localhost:4000"
       {...props}
@@ -283,7 +270,6 @@ describe('EditorShell', () => {
     collaborationMock.connections.length = 0;
     collaborationMock.connectCollaborationConnection.mockClear();
     collaborationMock.createCollaborationConnection.mockClear();
-    collaborationMock.redactAccessToken.mockClear();
     collaborationMock.scheduleCollaborationConnectionDestroy.mockClear();
     editorExtensionMock.createEditorExtensions.mockClear();
     placeholderUserMock.createPlaceholderCollaborationUser.mockClear();
@@ -301,7 +287,6 @@ describe('EditorShell', () => {
     expect(provider).not.toBeNull();
     expect(collaborationMock.createCollaborationConnection).toHaveBeenCalledWith(
       {
-        accessToken: 'doc-token',
         roomId: 'team-room',
         serverUrl: 'ws://localhost:4000',
       },
@@ -425,7 +410,6 @@ describe('EditorShell', () => {
     expect(connection.provider).toBeNull();
     expect(collaborationMock.createCollaborationConnection).toHaveBeenCalledWith(
       {
-        accessToken: 'doc-token',
         roomId: 'team-room',
         serverUrl: null,
       },
@@ -502,7 +486,6 @@ describe('EditorShell', () => {
     });
     rerender(
       <EditorShell
-        documentAccessToken="doc-token"
         docId="team-room"
         documentTitle="Project brief"
         onTitleSubmit={onTitleSubmit}
@@ -538,7 +521,6 @@ describe('EditorShell', () => {
 
     rerender(
       <EditorShell
-        documentAccessToken="doc-token"
         docId="team-room"
         documentTitle="Published title"
         onTitleSubmit={onTitleSubmit}

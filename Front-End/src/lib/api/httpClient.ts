@@ -65,6 +65,7 @@ export async function apiGet<T>(
 ): Promise<T> {
   const response = await fetch(buildApiUrl(path), {
     ...init,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       ...(init?.headers ?? {}),
@@ -81,6 +82,7 @@ export async function apiPost<T>(
 ): Promise<T> {
   const requestInit: RequestInit = {
     method: 'POST',
+    credentials: 'include',
     ...init,
     headers: {
       Accept: 'application/json',
@@ -106,6 +108,7 @@ export async function apiPatch<T>(
 ): Promise<T> {
   const requestInit: RequestInit = {
     method: 'PATCH',
+    credentials: 'include',
     ...init,
     headers: {
       Accept: 'application/json',
@@ -120,6 +123,23 @@ export async function apiPatch<T>(
   };
 
   const response = await fetch(buildApiUrl(path), requestInit);
+
+  return readJsonResponse<T>(response);
+}
+
+export async function apiDelete<T>(
+  path: `/${string}`,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetch(buildApiUrl(path), {
+    method: 'DELETE',
+    credentials: 'include',
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
 
   return readJsonResponse<T>(response);
 }

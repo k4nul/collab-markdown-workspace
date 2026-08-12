@@ -16,9 +16,23 @@ can own one awareness client id and cannot update or remove another connection's
 presence. Retained presence follows Yjs clock ordering: a non-null update must
 advance its clock, while an equal-clock removal is accepted.
 
-It intentionally does **not** yet implement team login or server-side sessions.
-Those are subsequent plan milestones and must replace the bootstrap credential
-boundary before production use.
+The service uses an opaque, HttpOnly, `SameSite=Strict` session cookie. Login,
+document REST routes, and WebSocket upgrades all use the same server-side
+session and team decision; document credentials are neither issued nor accepted.
+Logout and expiry revoke established WebSocket writers as well as later REST and
+upgrade requests. The cookie's browser lifetime and server-side lifetime are
+both eight hours.
+
+The default local member is `local-admin` in `local-team`; it signs in with the
+operator-supplied `API_TOKEN`. For local multi-user verification, set
+`COLLAB_MEMBERS="alex:team-a,bea:team-a,outsider:team-b"`; every configured
+member uses the local `API_TOKEN` as its password. This is a loopback-only
+development configuration, not a production credential store.
+
+Durable documents written by the earlier credential build migrate explicitly to
+the bootstrap `local-admin`/`local-team` ownership boundary when read. They
+remain available to that owner after upgrade, but their legacy access tokens are
+not used for authorization.
 
 Run locally with loopback-only defaults:
 
@@ -50,8 +64,8 @@ rich-text format and embed payloads are checked as JSON before Yrs sees them;
 update and delete-range clocks are checked for overflow. Retained awareness is also capped per room, and
 a temporarily full peer queue drops only that payload rather than unregistering
 the connected client.
-Still treat this as local application data until the planned team/session store
-replaces it.
+Still treat this as local application data; real user provisioning and a
+production credential store require explicit owner approval.
 
 Run the baseline tests:
 

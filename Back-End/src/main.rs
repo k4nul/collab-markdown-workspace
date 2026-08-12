@@ -20,6 +20,19 @@ fn parse_address(host: &str, port: u16) -> io::Result<SocketAddr> {
     })
 }
 
+fn parse_members(value: Option<String>) -> Vec<(String, String)> {
+    value
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|entry| {
+            let (user_id, team_id) = entry.split_once(':')?;
+            let user_id = user_id.trim().to_owned();
+            let team_id = team_id.trim().to_owned();
+            (!user_id.is_empty() && !team_id.is_empty()).then_some((user_id, team_id))
+        })
+        .collect()
+}
+
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let host = env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());
@@ -36,12 +49,18 @@ async fn main() -> std::io::Result<()> {
     })?;
     let data_directory = env::var("COLLAB_DATA_DIR").unwrap_or_else(|_| "./data".to_owned());
     let address = parse_address(&host, port)?;
-    serve(AppState::open(admin_token, data_directory)?, address).await
+    let members = parse_members(env::var("COLLAB_MEMBERS").ok());
+    let state = if members.is_empty() {
+        AppState::open(admin_token, data_directory)?
+    } else {
+        AppState::open_with_members(admin_token, data_directory, members)?
+    };
+    serve(state, address).await
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_address, parse_port};
+    use super::{parse_address, parse_members, parse_port};
 
     #[test]
     fn configured_port_rejects_invalid_values() {
@@ -57,5 +76,16 @@ mod tests {
             "127.0.0.1:4000"
         );
         assert!(parse_address("not a host", 4000).is_err());
+    }
+
+    #[test]
+    fn configured_members_require_a_user_and_team() {
+        assert_eq!(
+            parse_members(Some("alex:team-a, bea:team-b, invalid".to_owned())),
+            vec![
+                ("alex".to_owned(), "team-a".to_owned()),
+                ("bea".to_owned(), "team-b".to_owned()),
+            ]
+        );
     }
 }

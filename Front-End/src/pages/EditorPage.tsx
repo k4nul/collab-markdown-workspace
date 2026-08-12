@@ -1,9 +1,7 @@
 import { Navigate, useParams } from 'react-router-dom';
 import type { Editor } from '@tiptap/core';
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 
-import { EditorAccessForm } from '@/features/editor/EditorAccessForm';
 import { EditorDetailsSidebar } from '@/features/editor/EditorDetailsSidebar';
 import type { EditorDocumentDetailStatus } from '@/features/editor/EditorDetailsSidebar';
 import { EditorShell } from '@/features/editor/EditorShell';
@@ -11,8 +9,6 @@ import type { CollaborationSnapshot } from '@/features/editor/EditorShell';
 import { FileManager } from '@/features/util/FileManager';
 import {
   getBackendDocument,
-  getStoredDocumentAccessToken,
-  storeDocumentAccessToken,
   updateBackendDocumentTitle,
 } from '@/lib/api/documents';
 import { ApiRequestError } from '@/lib/api/httpClient';
@@ -79,26 +75,6 @@ export function EditorPage() {
   const decodedDocId = docId ? decodeURIComponent(docId) : '';
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [documentCredential, setDocumentCredential] = useState<{
-    docId: string;
-    accessToken: string | null;
-  }>(() => ({
-    accessToken: decodedDocId
-      ? getStoredDocumentAccessToken(decodedDocId)
-      : null,
-    docId: decodedDocId,
-  }));
-  const [credentialInputState, setCredentialInputState] = useState({
-    docId: decodedDocId,
-    value: '',
-  });
-  const [credentialErrorState, setCredentialErrorState] = useState<{
-    docId: string;
-    error: string | null;
-  }>({
-    docId: decodedDocId,
-    error: null,
-  });
   const [titleMutationState, setTitleMutationState] = useState<{
     docId: string;
     error: string | null;
@@ -120,27 +96,13 @@ export function EditorPage() {
     isCurrentUserTyping: false,
     lastSyncedAt: null,
   });
-  const documentAccessToken =
-    documentCredential.docId === decodedDocId
-      ? documentCredential.accessToken
-      : decodedDocId
-        ? getStoredDocumentAccessToken(decodedDocId)
-        : null;
-  const credentialInput =
-    credentialInputState.docId === decodedDocId
-      ? credentialInputState.value
-      : '';
-  const credentialError =
-    credentialErrorState.docId === decodedDocId
-      ? credentialErrorState.error
-      : null;
   const titleMutation =
     titleMutationState.docId === decodedDocId
       ? titleMutationState
       : { error: null, status: 'idle' as const };
 
   useEffect(() => {
-    if (!decodedDocId || !documentAccessToken) {
+    if (!decodedDocId) {
       return undefined;
     }
 
@@ -155,10 +117,7 @@ export function EditorPage() {
       });
 
       try {
-        const backendDocument = await getBackendDocument(
-          decodedDocId,
-          documentAccessToken,
-        );
+        const backendDocument = await getBackendDocument(decodedDocId);
 
         if (!isCurrent) {
           return;
@@ -189,7 +148,7 @@ export function EditorPage() {
     return () => {
       isCurrent = false;
     };
-  }, [decodedDocId, documentAccessToken]);
+  }, [decodedDocId]);
 
   const isMetadataCurrent = metadataState.docId === decodedDocId;
   const document =
@@ -200,24 +159,18 @@ export function EditorPage() {
     isMetadataCurrent && metadataState.status === 'error'
       ? metadataState.error
       : null;
-  const isCredentialRequired = Boolean(decodedDocId && !documentAccessToken);
-  const isDocumentLoading =
-    Boolean(documentAccessToken) &&
-    (!isMetadataCurrent || metadataState.status === 'loading');
+  const isDocumentLoading = !isMetadataCurrent || metadataState.status === 'loading';
 
   if (!docId) {
     return <Navigate replace to="/" />;
   }
 
-  const realtimeServerUrl =
-    document && documentAccessToken && !documentError ? appEnv.wsUrl : null;
+  const realtimeServerUrl = document && !documentError ? appEnv.wsUrl : null;
   const documentStatus: EditorDocumentDetailStatus = isDocumentLoading
     ? 'loading'
     : document
       ? 'ready'
-      : isCredentialRequired
-        ? 'credential required'
-        : 'unavailable';
+      : 'unavailable';
   const documentTimestamps = document
     ? {
         createdAt: formatDateTime(document.createdAt),
@@ -227,41 +180,12 @@ export function EditorPage() {
   const pageTitle = document?.title ?? 'Untitled document';
   const pageDescription = document
     ? 'Continue editing this document with realtime presence.'
-    : isCredentialRequired
-      ? 'Enter the document credential to open this workspace.'
     : documentError
-      ? 'Document metadata could not be loaded with the current credential.'
+      ? 'Document metadata could not be loaded with the current session.'
       : 'Document metadata is loading before the editor joins the realtime workspace.';
 
-  function handleCredentialSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const token = credentialInput.trim();
-
-    if (!token) {
-      setCredentialErrorState({
-        docId: decodedDocId,
-        error: 'Enter the document access token to continue.',
-      });
-      return;
-    }
-
-    storeDocumentAccessToken(decodedDocId, token);
-    setCredentialErrorState({ docId: decodedDocId, error: null });
-    setDocumentCredential({
-      accessToken: token,
-      docId: decodedDocId,
-    });
-  }
-
-  function handleCredentialInputChange(value: string) {
-    setCredentialInputState({
-      docId: decodedDocId,
-      value,
-    });
-  }
-
   async function handleTitleSubmit(title: string) {
-    if (!document || !documentAccessToken) {
+    if (!document) {
       return;
     }
 
@@ -275,7 +199,6 @@ export function EditorPage() {
       const updatedDocument = await updateBackendDocumentTitle(
         decodedDocId,
         title,
-        documentAccessToken,
       );
       setMetadataState({
         docId: decodedDocId,
@@ -323,23 +246,9 @@ export function EditorPage() {
             </Card>
           ) : (
             <>
-              {isCredentialRequired ? (
-                <Card>
-                  <EditorAccessForm
-                    description="Paste the access token created with this document to reopen it."
-                    error={credentialError}
-                    heading="Credential required"
-                    kicker="Document access"
-                    submitLabel="Unlock document"
-                    value={credentialInput}
-                    onSubmit={handleCredentialSubmit}
-                    onValueChange={handleCredentialInputChange}
-                  />
-                </Card>
-              ) : document ? (
+              {document ? (
                 <EditorShell
                   docId={decodedDocId}
-                  documentAccessToken={documentAccessToken}
                   documentTitle={pageTitle}
                   lastEditedAt={
                     document.updatedAt
@@ -360,14 +269,6 @@ export function EditorPage() {
                       documentError ?? 'Document metadata is unavailable.'
                     }
                     title="Document metadata unavailable"
-                  />
-                  <EditorAccessForm
-                    className="credential-form--retry"
-                    error={credentialError}
-                    submitLabel="Try credential"
-                    value={credentialInput}
-                    onSubmit={handleCredentialSubmit}
-                    onValueChange={handleCredentialInputChange}
                   />
                 </Card>
               )}

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ApiRequestError,
+  apiDelete,
   apiGet,
   apiPatch,
   apiPost,
@@ -48,6 +49,7 @@ describe('HTTP API client', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/api/documents'),
       expect.objectContaining({
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
         },
@@ -55,7 +57,7 @@ describe('HTTP API client', () => {
     );
   });
 
-  it('POSTs JSON bodies while preserving caller-provided headers', async () => {
+  it('POSTs JSON bodies with session cookies', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse({ created: true }));
@@ -65,11 +67,6 @@ describe('HTTP API client', () => {
       apiPost<{ created: boolean }>(
         '/documents',
         { title: 'Realtime draft' },
-        {
-          headers: {
-            Authorization: 'Bearer test-token',
-          },
-        },
       ),
     ).resolves.toEqual({ created: true });
 
@@ -77,17 +74,17 @@ describe('HTTP API client', () => {
       expect.stringContaining('/api/documents'),
       expect.objectContaining({
         method: 'POST',
+        credentials: 'include',
         body: JSON.stringify({ title: 'Realtime draft' }),
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Authorization: 'Bearer test-token',
         },
       }),
     );
   });
 
-  it('PATCHes JSON bodies while preserving caller-provided headers', async () => {
+  it('PATCHes JSON bodies with session cookies', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ updated: true }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -95,11 +92,6 @@ describe('HTTP API client', () => {
       apiPatch<{ updated: boolean }>(
         '/documents/doc-1',
         { title: 'Renamed draft' },
-        {
-          headers: {
-            Authorization: 'Bearer doc-token',
-          },
-        },
       ),
     ).resolves.toEqual({ updated: true });
 
@@ -107,12 +99,32 @@ describe('HTTP API client', () => {
       expect.stringContaining('/api/documents/doc-1'),
       expect.objectContaining({
         method: 'PATCH',
+        credentials: 'include',
         body: JSON.stringify({ title: 'Renamed draft' }),
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Authorization: 'Bearer doc-token',
         },
+      }),
+    );
+  });
+
+  it('DELETEs resources with session cookies', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ deleted: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiDelete<{ deleted: boolean }>('/session')).resolves.toEqual(
+      { deleted: true },
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/session'),
+      expect.objectContaining({
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
       }),
     );
   });

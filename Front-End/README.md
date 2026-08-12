@@ -11,7 +11,7 @@ React + TypeScript + Vite 기반의 collaborative editor 프론트엔드 저장�
 - `VITE_WS_URL`이 없으면 현재 브라우저 origin에서 WebSocket URL 자동 계산
 - DOCX import/export와 HTML sanitize 유틸리티 제공
 - `src/lib/api` 경계에서 documents list/detail/create/security 응답 변환
-- 문서 생성 응답의 credential을 저장하고 상세 조회, 제목 변경, WebSocket 연결에 재사용
+- HttpOnly team session cookie로 문서 목록, 생성, 상세 조회, 제목 변경, WebSocket 연결을 인증
 - 편집 중 realtime snapshot persistence 상태를 autosave UI로 표시
 - `build`, `lint`, `test`, `typecheck` 품질 게이트 유지
 
@@ -63,10 +63,9 @@ React + TypeScript + Vite 기반의 collaborative editor 프론트엔드 저장�
 
 - Vite React TypeScript 앱, strict mode, `@/*` alias, GitHub Actions 품질 게이트가 구성되어 있다.
 - 홈 화면은 `GET /api/documents`로 최근 문서를 불러오고, 실패하면 사용자용 unavailable 상태와 retry 흐름을 보여준다.
-- `New document`는 `POST /api/documents`로 UUID 문서를 만들고, 응답의 `credentials.access_token`을 문서별 `localStorage` credential map에 저장한 뒤 `/docs/:docId`로 이동한다.
-- 편집기 화면은 저장된 문서 credential로 `GET /api/documents/:id` metadata를 확인한 뒤에만 editor와 협업 provider를 연다.
-- `src/lib/collab/connection.ts`의 `BinaryWebsocketProvider`가 Yjs/Yrs v1 binary sync, awareness, reconnect, periodic resync, token-redacted connection logging을 담당한다.
-- browser WebSocket 제약에 맞춰 문서 credential은 `/ws/:docId?access_token=<document-token>` query parameter로 전달한다.
+- 홈 화면은 local team-session sign-in을 제공하고, `New document`는 `POST /api/documents`로 UUID 문서를 만든 뒤 `/docs/:docId`로 이동한다.
+- 편집기 화면은 HttpOnly session cookie로 `GET /api/documents/:id` metadata를 확인한 뒤에만 editor와 협업 provider를 연다.
+- `src/lib/collab/connection.ts`의 `BinaryWebsocketProvider`가 Yjs/Yrs v1 binary sync, awareness, reconnect, periodic resync 연결을 담당한다. WebSocket handshakes rely on the browser-managed session cookie and never place a document credential in a URL.
 - editor content 변경은 Yjs update를 통해 백엔드 snapshot persistence로 전송되며, 편집기 헤더는 연결/저장/일시 중단 상태를 autosave UI로 표시한다.
 - DOCX import는 sanitize 경계를 거쳐 editor content에 반영되고, DOCX export는 editor HTML을 `docx` package model로 변환한다.
 - presence participant list, connection status, typing state, last sync time이 editor details surface에 표시된다.
@@ -168,21 +167,16 @@ React + TypeScript + Vite 기반의 collaborative editor 프론트엔드 저장�
 
 ### 환경 변수
 
-API와 WebSocket 기본값은 현재 브라우저가 접속한 origin을 사용합니다. `VITE_API_TOKEN`은 backend `API_TOKEN`과 같은 값이며, 문서 목록과 문서 생성 요청에 사용됩니다. 문서 생성 뒤에는 응답의 `credentials.access_token`을 브라우저 `localStorage`에 저장하고, 상세 조회/제목 변경/WebSocket 연결에 재사용합니다.
-
-`VITE_API_TOKEN`은 browser JavaScript에 포함되므로 실제 secret을 예제에 넣지 않습니다. loopback backend를 시작할 때 명시적으로 생성한 32자 이상 `API_TOKEN`과 같은 값을 로컬 `.env`에 설정해야 합니다.
+API와 WebSocket 기본값은 현재 브라우저가 접속한 origin을 사용합니다. The browser signs in through `/api/session`; the server returns only an HttpOnly session cookie, so neither the API token nor a document credential is bundled, stored, or sent in WebSocket URLs.
 
 ```bash
 # optional, only needed when the backend is not served through the same origin
 VITE_API_BASE_URL=http://localhost:4000/api
-# Set this to the same explicitly generated 32+ character API_TOKEN.
-VITE_API_TOKEN=
 VITE_WS_URL=ws://localhost:4000
 ```
 
 - `VITE_API_BASE_URL`: REST API base URL. 없으면 `<current-origin>/api`를 사용합니다.
-- `VITE_API_TOKEN`: 문서 목록/생성을 위한 backend admin API token입니다.
-- `VITE_WS_URL`: collaboration websocket origin/base host. 없으면 `ws(s)://<current-host>/ws`를 사용합니다. provider는 이 값에서 `/ws/:docId?access_token=<document-token>` endpoint를 구성합니다.
+- `VITE_WS_URL`: collaboration websocket origin/base host. 없으면 `ws(s)://<current-host>/ws`를 사용합니다. provider는 this value로 `/ws/:docId` endpoint를 구성하고 browser-managed session cookies authenticate the upgrade.
 
 현재 origin 기반 기본값을 쓰면 `localhost`, DDNS, 새 도메인, HTTPS 전환 시 프론트 환경변수를 바꾸지 않아도 됩니다.
 

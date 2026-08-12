@@ -33,7 +33,6 @@ export interface CollaborationSnapshot {
 }
 
 interface EditorShellProps {
-  documentAccessToken?: string | null;
   docId: string;
   documentTitle?: string;
   lastEditedAt?: string | null;
@@ -124,7 +123,6 @@ function getAutosaveTone(status: AutosaveStatus) {
 }
 
 export function EditorShell({
-  documentAccessToken = null,
   docId,
   documentTitle = 'Untitled document',
   lastEditedAt = null,
@@ -153,11 +151,10 @@ export function EditorShell({
   const connection = useMemo(
     () =>
       createCollaborationConnection({
-        accessToken: documentAccessToken,
         roomId: docId,
         serverUrl: realtimeServerUrl,
       }),
-    [docId, documentAccessToken, realtimeServerUrl],
+    [docId, realtimeServerUrl],
   );
   const initialConnectionStatus: ProviderConnectionStatus = connection.provider
     ? 'connecting'

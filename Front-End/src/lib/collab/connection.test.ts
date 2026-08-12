@@ -5,7 +5,6 @@ import {
   BinaryWebsocketProvider,
   connectCollaborationConnection,
   createCollaborationConnection,
-  redactAccessToken,
   scheduleCollaborationConnectionDestroy,
 } from './connection';
 import type { ProviderConnectionStatus } from './connection';
@@ -85,14 +84,8 @@ describe('collaboration connection lifecycle', () => {
     serverUrl: string,
     roomId: string,
     doc: Y.Doc,
-    accessToken?: string | null,
   ) {
-    const provider = new BinaryWebsocketProvider(
-      serverUrl,
-      roomId,
-      doc,
-      accessToken,
-    );
+    const provider = new BinaryWebsocketProvider(serverUrl, roomId, doc);
     providers.push(provider);
     return provider;
   }
@@ -148,18 +141,14 @@ describe('collaboration connection lifecycle', () => {
     expect(destroyHandler).toHaveBeenCalledTimes(1);
   });
 
-  it('adds the document access token to websocket provider URLs', () => {
+  it('uses a credential-free websocket provider URL for session-authenticated collaboration', () => {
     const connection = createCollaborationConnection({
-      accessToken: 'doc-token',
       roomId: 'credentialed-room',
       serverUrl: 'ws://localhost:4000',
     });
 
     expect(connection.provider?.url).toBe(
-      'ws://localhost:4000/ws/credentialed-room?access_token=doc-token',
-    );
-    expect(redactAccessToken(connection.provider?.url ?? '')).toBe(
-      'ws://localhost:4000/ws/credentialed-room?access_token=%5Bredacted%5D',
+      'ws://localhost:4000/ws/credentialed-room',
     );
   });
 
@@ -169,7 +158,6 @@ describe('collaboration connection lifecycle', () => {
       'ws://localhost:4000',
       'team room',
       new Y.Doc(),
-      'doc-token',
     );
     const statuses: ProviderConnectionStatus[] = [];
 
@@ -181,7 +169,7 @@ describe('collaboration connection lifecycle', () => {
     const socket = latestFakeWebSocket();
 
     expect(socket.url).toBe(
-      'ws://localhost:4000/ws/team%20room?access_token=doc-token',
+      'ws://localhost:4000/ws/team%20room',
     );
     expect(socket.binaryType).toBe('arraybuffer');
     expect(statuses).toEqual(['disconnected', 'connecting']);

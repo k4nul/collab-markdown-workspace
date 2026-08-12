@@ -13,22 +13,22 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State, WebSocketUpgrade,
+        Extension, Path, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     http::{
         HeaderMap, HeaderValue, Method, StatusCode,
         header::{
-            ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS,
-            ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_REQUEST_METHOD, AUTHORIZATION, HOST,
-            ORIGIN, VARY,
+            ACCESS_CONTROL_ALLOW_CREDENTIALS, ACCESS_CONTROL_ALLOW_HEADERS,
+            ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
+            ACCESS_CONTROL_REQUEST_METHOD, COOKIE, HOST, ORIGIN, SET_COOKIE, VARY,
         },
     },
     middleware::{self, Next},
     response::IntoResponse,
     routing::get,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use tokio::sync::mpsc;
@@ -50,10 +50,14 @@ const MAX_YJS_UPDATE_BLOCKS: usize = 16_384;
 const MAX_YJS_CONTAINER_ENTRIES: usize = 4_096;
 const MAX_YJS_NESTING_DEPTH: usize = 32;
 pub const MIN_ADMIN_TOKEN_LENGTH: usize = 32;
+const SESSION_COOKIE_NAME: &str = "collab_session";
+const SESSION_TTL_SECONDS: i64 = 8 * 60 * 60;
 
 #[derive(Clone)]
 pub struct AppState {
     admin_token: Arc<str>,
+    members: Arc<MemberDirectory>,
+    sessions: Arc<SessionStore>,
     store: Arc<DocumentStore>,
     rooms: Arc<RwLock<HashMap<Uuid, Arc<Room>>>>,
 }
@@ -62,6 +66,8 @@ impl AppState {
     pub fn new(admin_token: impl Into<String>) -> io::Result<Self> {
         Ok(Self {
             admin_token: Arc::from(validate_admin_token(admin_token.into())?),
+            members: Arc::new(MemberDirectory::bootstrap()),
+            sessions: Arc::new(SessionStore::default()),
             store: Arc::new(DocumentStore::in_memory()),
             rooms: Arc::new(RwLock::new(HashMap::new())),
         })
@@ -73,6 +79,35 @@ impl AppState {
     ) -> io::Result<Self> {
         Ok(Self {
             admin_token: Arc::from(validate_admin_token(admin_token.into())?),
+            members: Arc::new(MemberDirectory::bootstrap()),
+            sessions: Arc::new(SessionStore::default()),
+            store: Arc::new(DocumentStore::open(data_directory)?),
+            rooms: Arc::new(RwLock::new(HashMap::new())),
+        })
+    }
+
+    pub fn with_members(
+        admin_token: impl Into<String>,
+        members: impl IntoIterator<Item = (String, String)>,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            admin_token: Arc::from(validate_admin_token(admin_token.into())?),
+            members: Arc::new(MemberDirectory::from_members(members)),
+            sessions: Arc::new(SessionStore::default()),
+            store: Arc::new(DocumentStore::in_memory()),
+            rooms: Arc::new(RwLock::new(HashMap::new())),
+        })
+    }
+
+    pub fn open_with_members(
+        admin_token: impl Into<String>,
+        data_directory: impl AsRef<FilePath>,
+        members: impl IntoIterator<Item = (String, String)>,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            admin_token: Arc::from(validate_admin_token(admin_token.into())?),
+            members: Arc::new(MemberDirectory::from_members(members)),
+            sessions: Arc::new(SessionStore::default()),
             store: Arc::new(DocumentStore::open(data_directory)?),
             rooms: Arc::new(RwLock::new(HashMap::new())),
         })
@@ -85,11 +120,17 @@ impl AppState {
             .or_insert_with(|| Arc::new(Room::default()))
             .clone())
     }
+
+    fn authenticate_member(&self, login: &LoginRequest) -> Option<Member> {
+        self.members
+            .authenticate(login.user_id.as_deref(), &login.password, &self.admin_token)
+    }
 }
 
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
+        .route("/api/session", get(get_session).post(login).delete(logout))
         .route("/api/documents", get(list_documents).post(create_document))
         .route(
             "/api/documents/{document_id}",
@@ -193,11 +234,15 @@ fn add_cors_headers(headers: &mut HeaderMap, origin: &HeaderValue) {
     headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, origin.clone());
     headers.insert(
         ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, PATCH, OPTIONS"),
+        HeaderValue::from_static("GET, POST, PATCH, DELETE, OPTIONS"),
     );
     headers.insert(
         ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("authorization, content-type"),
+        HeaderValue::from_static("content-type"),
+    );
+    headers.insert(
+        ACCESS_CONTROL_ALLOW_CREDENTIALS,
+        HeaderValue::from_static("true"),
     );
     headers.insert(VARY, HeaderValue::from_static("Origin"));
 }
@@ -206,16 +251,51 @@ async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
 }
 
+async fn login(
+    State(state): State<AppState>,
+    Json(request): Json<LoginRequest>,
+) -> Result<(HeaderMap, Json<SessionResponse>), ApiError> {
+    let member = state
+        .authenticate_member(&request)
+        .ok_or_else(ApiError::unauthorized)?;
+    let session = state.sessions.issue(member);
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        SET_COOKIE,
+        session_cookie(&session.id.to_string(), SESSION_TTL_SECONDS),
+    );
+    Ok((headers, Json(SessionResponse::from(session))))
+}
+
+async fn get_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<SessionResponse>, ApiError> {
+    Ok(Json(SessionResponse::from(require_session(
+        &state, &headers,
+    )?)))
+}
+
+async fn logout(State(state): State<AppState>, headers: HeaderMap) -> HeaderMap {
+    if let Some(session_id) = session_id_from_headers(&headers) {
+        state.sessions.revoke(session_id);
+    }
+    let mut response_headers = HeaderMap::new();
+    response_headers.insert(SET_COOKIE, session_cookie("", 0));
+    response_headers
+}
+
 async fn list_documents(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<DocumentsResponse>, ApiError> {
-    require_token(&headers, &state.admin_token)?;
+    let session = require_session(&state, &headers)?;
     let documents = state
         .store
         .documents()
         .map_err(|_| ApiError::internal())?
         .values()
+        .filter(|document| document.team_id == session.member.team_id)
         .map(StoredDocument::public)
         .collect();
     Ok(Json(DocumentsResponse { documents }))
@@ -226,13 +306,15 @@ async fn create_document(
     headers: HeaderMap,
     payload: Option<Json<CreateDocumentRequest>>,
 ) -> Result<(StatusCode, Json<CreateDocumentResponse>), ApiError> {
-    require_token(&headers, &state.admin_token)?;
+    let session = require_session(&state, &headers)?;
     let id = Uuid::new_v4();
-    let document = StoredDocument::new(id, payload.and_then(|Json(request)| request.title));
-    let access_token = document.access_token.clone();
+    let document = StoredDocument::owned(
+        id,
+        payload.and_then(|Json(request)| request.title),
+        &session.member,
+    );
     let response = CreateDocumentResponse {
         document: document.public(),
-        credentials: DocumentCredentials { access_token },
     };
     state
         .store
@@ -246,7 +328,8 @@ async fn get_document(
     Path(document_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<DocumentResponse>, ApiError> {
-    let document = authorized_document(&state, document_id, bearer_token(&headers)?)?;
+    let session = require_session(&state, &headers)?;
+    let document = authorized_document(&state, document_id, &session)?;
     Ok(Json(DocumentResponse {
         document: document.public(),
     }))
@@ -258,10 +341,10 @@ async fn update_document(
     headers: HeaderMap,
     Json(request): Json<UpdateDocumentRequest>,
 ) -> Result<Json<DocumentResponse>, ApiError> {
-    let token = bearer_token(&headers)?;
+    let session = require_session(&state, &headers)?;
     let document = state
         .store
-        .update(document_id, token, request)
+        .update(document_id, &session.member, request)
         .map_err(|_| ApiError::internal())??;
     Ok(Json(DocumentResponse {
         document: document.public(),
@@ -271,15 +354,24 @@ async fn update_document(
 async fn connect_document(
     State(state): State<AppState>,
     Path(document_id): Path<Uuid>,
+    Extension(session): Extension<Session>,
     websocket: WebSocketUpgrade,
 ) -> impl IntoResponse {
     websocket
         .max_message_size(MAX_WEBSOCKET_MESSAGE_BYTES)
         .max_frame_size(MAX_WEBSOCKET_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve_document_socket(state, document_id, socket))
+        .on_upgrade(move |socket| serve_document_socket(state, document_id, session, socket))
 }
 
-async fn serve_document_socket(state: AppState, document_id: Uuid, mut socket: WebSocket) {
+async fn serve_document_socket(
+    state: AppState,
+    document_id: Uuid,
+    session: Session,
+    mut socket: WebSocket,
+) {
+    let Ok(mut revoked) = state.sessions.register_socket(session.id) else {
+        return;
+    };
     let Ok(room) = state.room(document_id) else {
         return;
     };
@@ -297,8 +389,20 @@ async fn serve_document_socket(state: AppState, document_id: Uuid, mut socket: W
         return;
     }
 
+    let session_expiry = tokio::time::sleep(
+        (session.expires_at - Utc::now())
+            .to_std()
+            .unwrap_or_default(),
+    );
+    tokio::pin!(session_expiry);
+
     loop {
         tokio::select! {
+            _ = revoked.recv() => break,
+            _ = &mut session_expiry => {
+                state.sessions.revoke(session.id);
+                break;
+            }
             inbound = socket.recv() => match inbound {
                 Some(Ok(Message::Binary(payload))) => {
                     let payload = payload.to_vec();
@@ -347,16 +451,13 @@ async fn serve_document_socket(state: AppState, document_id: Uuid, mut socket: W
 async fn authorize_websocket(
     State(state): State<AppState>,
     Path(document_id): Path<Uuid>,
-    Query(query): Query<WebSocketQuery>,
-    request: axum::extract::Request,
+    mut request: axum::extract::Request,
     next: Next,
 ) -> Result<axum::response::Response, ApiError> {
-    authorized_document(
-        &state,
-        document_id,
-        query.access_token.as_deref().unwrap_or_default(),
-    )?;
+    let session = require_session(&state, request.headers())?;
+    authorized_document(&state, document_id, &session)?;
     require_allowed_websocket_origin(request.headers())?;
+    request.extensions_mut().insert(session);
     Ok(next.run(request).await)
 }
 
@@ -375,39 +476,153 @@ fn require_allowed_websocket_origin(headers: &HeaderMap) -> Result<(), ApiError>
 fn authorized_document(
     state: &AppState,
     document_id: Uuid,
-    token: &str,
+    session: &Session,
 ) -> Result<StoredDocument, ApiError> {
     let documents = state.store.documents().map_err(|_| ApiError::internal())?;
     let document = documents
         .get(&document_id)
         .ok_or_else(ApiError::not_found)?;
-    if !token_matches(token, &document.access_token) {
+    if document.team_id != session.member.team_id {
         return Err(ApiError::not_found());
     }
     Ok(document.clone())
 }
 
-fn require_token(headers: &HeaderMap, expected_token: &str) -> Result<(), ApiError> {
-    let token = bearer_token(headers)?;
-    if token_matches(token, expected_token) {
-        Ok(())
-    } else {
-        Err(ApiError::forbidden())
-    }
+fn session_id_from_headers(headers: &HeaderMap) -> Option<Uuid> {
+    headers
+        .get(COOKIE)
+        .and_then(|value| value.to_str().ok())?
+        .split(';')
+        .map(str::trim)
+        .find_map(|cookie| cookie.strip_prefix(&format!("{SESSION_COOKIE_NAME}=")))
+        .and_then(|value| Uuid::parse_str(value).ok())
 }
 
-fn bearer_token(headers: &HeaderMap) -> Result<&str, ApiError> {
-    headers
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .map(str::trim)
-        .filter(|token| !token.is_empty())
+fn require_session(state: &AppState, headers: &HeaderMap) -> Result<Session, ApiError> {
+    session_id_from_headers(headers)
+        .and_then(|session_id| state.sessions.resolve(session_id))
         .ok_or_else(ApiError::unauthorized)
 }
 
 fn token_matches(provided: &str, expected: &str) -> bool {
     provided.len() == expected.len() && provided.as_bytes().ct_eq(expected.as_bytes()).into()
+}
+
+#[derive(Clone)]
+struct Member {
+    id: String,
+    team_id: String,
+}
+
+struct MemberDirectory {
+    members: HashMap<String, Member>,
+}
+
+impl MemberDirectory {
+    fn bootstrap() -> Self {
+        Self {
+            members: HashMap::from([(
+                "local-admin".to_owned(),
+                Member {
+                    id: "local-admin".to_owned(),
+                    team_id: "local-team".to_owned(),
+                },
+            )]),
+        }
+    }
+
+    fn from_members(members: impl IntoIterator<Item = (String, String)>) -> Self {
+        let members = members
+            .into_iter()
+            .filter_map(|(id, team_id)| {
+                let id = id.trim().to_owned();
+                let team_id = team_id.trim().to_owned();
+                (!id.is_empty() && !team_id.is_empty())
+                    .then(|| (id.clone(), Member { id, team_id }))
+            })
+            .collect();
+        Self { members }
+    }
+
+    fn authenticate(
+        &self,
+        user_id: Option<&str>,
+        password: &str,
+        admin_token: &str,
+    ) -> Option<Member> {
+        let user_id = user_id.unwrap_or("local-admin").trim();
+        let member = self.members.get(user_id)?;
+        token_matches(password, admin_token).then(|| member.clone())
+    }
+}
+
+#[derive(Clone)]
+struct Session {
+    id: Uuid,
+    member: Member,
+    expires_at: DateTime<Utc>,
+}
+
+#[derive(Default)]
+struct SessionStore {
+    sessions: RwLock<HashMap<Uuid, Session>>,
+    socket_revocations: RwLock<HashMap<Uuid, Vec<mpsc::Sender<()>>>>,
+}
+
+impl SessionStore {
+    fn issue(&self, member: Member) -> Session {
+        let now = Utc::now();
+        let session = Session {
+            id: Uuid::new_v4(),
+            member,
+            expires_at: now + Duration::seconds(SESSION_TTL_SECONDS),
+        };
+        if let Ok(mut sessions) = self.sessions.write() {
+            sessions.retain(|_, current| current.expires_at > now);
+            sessions.insert(session.id, session.clone());
+        }
+        session
+    }
+
+    fn resolve(&self, session_id: Uuid) -> Option<Session> {
+        let now = Utc::now();
+        let mut sessions = self.sessions.write().ok()?;
+        sessions.retain(|_, current| current.expires_at > now);
+        sessions.get(&session_id).cloned()
+    }
+
+    fn register_socket(&self, session_id: Uuid) -> Result<mpsc::Receiver<()>, ()> {
+        self.resolve(session_id).ok_or(())?;
+        let (sender, receiver) = mpsc::channel(1);
+        self.socket_revocations
+            .write()
+            .map_err(|_| ())?
+            .entry(session_id)
+            .or_default()
+            .push(sender);
+        Ok(receiver)
+    }
+
+    fn revoke(&self, session_id: Uuid) {
+        if let Ok(mut sessions) = self.sessions.write() {
+            sessions.remove(&session_id);
+        }
+        if let Ok(mut sockets) = self.socket_revocations.write()
+            && let Some(senders) = sockets.remove(&session_id)
+        {
+            for sender in senders {
+                let _ = sender.try_send(());
+            }
+        }
+    }
+}
+
+fn session_cookie(value: &str, max_age_seconds: i64) -> HeaderValue {
+    format!(
+        "{SESSION_COOKIE_NAME}={value}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age_seconds}"
+    )
+    .parse()
+    .expect("session cookie value is generated internally")
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -417,7 +632,17 @@ struct StoredDocument {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     hide_preview: bool,
-    access_token: String,
+    #[serde(default = "bootstrap_member_id")]
+    owner_id: String,
+    #[serde(default = "bootstrap_team_id")]
+    team_id: String,
+}
+
+fn bootstrap_member_id() -> String {
+    "local-admin".to_owned()
+}
+fn bootstrap_team_id() -> String {
+    "local-team".to_owned()
 }
 
 struct Room {
@@ -681,10 +906,20 @@ impl DocumentStore {
             Err(error) if error.kind() == io::ErrorKind::NotFound => StoredState::default(),
             Err(error) => return Err(error),
         };
-        Ok(Self {
+        let store = Self {
             path: Some(path),
             state: RwLock::new(state),
-        })
+        };
+        // Rewriting the parsed state materializes default owner/team fields for
+        // documents persisted before the session migration and drops their
+        // obsolete per-document credential fields.
+        let migrated_state = store
+            .state
+            .read()
+            .map_err(|_| io::Error::other("document store lock poisoned"))?
+            .clone();
+        store.persist(&migrated_state)?;
+        Ok(store)
     }
 
     fn documents(&self) -> Result<HashMap<Uuid, StoredDocument>, ()> {
@@ -700,7 +935,7 @@ impl DocumentStore {
     fn update(
         &self,
         document_id: Uuid,
-        token: &str,
+        member: &Member,
         request: UpdateDocumentRequest,
     ) -> Result<Result<StoredDocument, ApiError>, io::Error> {
         let mut state = self
@@ -714,7 +949,7 @@ impl DocumentStore {
             .cloned()
             .ok_or_else(ApiError::not_found);
         let mut document = match document {
-            Ok(document) if token_matches(token, &document.access_token) => document,
+            Ok(document) if document.team_id == member.team_id => document,
             Ok(_) => return Ok(Err(ApiError::not_found())),
             Err(error) => return Ok(Err(error)),
         };
@@ -1283,7 +1518,19 @@ fn document_from_snapshot(snapshot: &[u8]) -> Result<Doc, yrs::encoding::read::E
 }
 
 impl StoredDocument {
+    #[cfg(test)]
     fn new(id: Uuid, title: Option<String>) -> Self {
+        Self::owned(
+            id,
+            title,
+            &Member {
+                id: bootstrap_member_id(),
+                team_id: bootstrap_team_id(),
+            },
+        )
+    }
+
+    fn owned(id: Uuid, title: Option<String>, owner: &Member) -> Self {
         let now = Utc::now();
         let title = title
             .map(|title| title.trim().to_owned())
@@ -1295,7 +1542,8 @@ impl StoredDocument {
             created_at: now,
             updated_at: now,
             hide_preview: false,
-            access_token: Uuid::new_v4().to_string(),
+            owner_id: owner.id.clone(),
+            team_id: owner.team_id.clone(),
         }
     }
 
@@ -1352,12 +1600,30 @@ struct DocumentResponse {
 #[derive(Serialize)]
 struct CreateDocumentResponse {
     document: PublicDocument,
-    credentials: DocumentCredentials,
+}
+
+#[derive(Deserialize)]
+struct LoginRequest {
+    #[serde(default)]
+    user_id: Option<String>,
+    password: String,
 }
 
 #[derive(Serialize)]
-struct DocumentCredentials {
-    access_token: String,
+struct SessionResponse {
+    user_id: String,
+    team_id: String,
+    expires_at: DateTime<Utc>,
+}
+
+impl From<Session> for SessionResponse {
+    fn from(session: Session) -> Self {
+        Self {
+            user_id: session.member.id,
+            team_id: session.member.team_id,
+            expires_at: session.expires_at,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -1378,12 +1644,6 @@ struct CreateDocumentRequest {
 struct UpdateDocumentRequest {
     title: Option<String>,
     hide_preview: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct WebSocketQuery {
-    #[serde(default)]
-    access_token: Option<String>,
 }
 
 struct ApiError {

@@ -1,19 +1,16 @@
 import {
   act,
   cleanup,
-  fireEvent,
   render,
   screen,
   within,
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const editorShellMock = vi.hoisted(() => vi.fn());
 const fileManagerMock = vi.hoisted(() => vi.fn());
-const getStoredDocumentAccessTokenMock = vi.hoisted(() => vi.fn());
-const storeDocumentAccessTokenMock = vi.hoisted(() => vi.fn());
 const updateBackendDocumentTitleMock = vi.hoisted(() => vi.fn());
 
 type MockCollaborationSnapshot = {
@@ -35,7 +32,6 @@ type MockCollaborationSnapshot = {
 };
 
 type MockEditorShellProps = {
-  documentAccessToken?: string | null;
   docId: string;
   documentTitle?: string;
   lastEditedAt?: string | null;
@@ -71,8 +67,6 @@ vi.mock('@/features/util/FileManager', () => ({
 
 vi.mock('@/lib/api/documents', () => ({
   getBackendDocument: vi.fn(),
-  getStoredDocumentAccessToken: getStoredDocumentAccessTokenMock,
-  storeDocumentAccessToken: storeDocumentAccessTokenMock,
   updateBackendDocumentTitle: updateBackendDocumentTitleMock,
 }));
 
@@ -157,10 +151,6 @@ function latestFileManagerProps() {
 }
 
 describe('EditorPage', () => {
-  beforeEach(() => {
-    getStoredDocumentAccessTokenMock.mockReturnValue('stored-doc-token');
-  });
-
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
@@ -189,95 +179,7 @@ describe('EditorPage', () => {
     expect(
       screen.queryByRole('region', { name: /mock editor shell/i }),
     ).not.toBeInTheDocument();
-    expect(getBackendDocumentMock).toHaveBeenCalledWith(
-      'doc-1',
-      'stored-doc-token',
-    );
-  });
-
-  it('prompts for a document credential before loading metadata', async () => {
-    getStoredDocumentAccessTokenMock.mockReturnValue(null);
-
-    renderEditorPage('/docs/protected-doc');
-
-    expect(
-      await screen.findByRole('heading', { name: /credential required/i }),
-    ).toBeInTheDocument();
-    expectTextContent('Open status: credential required');
-    expect(getBackendDocumentMock).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('region', { name: /mock editor shell/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('keeps credential-required documents closed until a non-empty token is submitted', async () => {
-    getStoredDocumentAccessTokenMock.mockReturnValue(null);
-
-    renderEditorPage('/docs/protected-doc');
-
-    expect(
-      await screen.findByRole('heading', { name: /credential required/i }),
-    ).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/access token/i), {
-      target: { value: '   ' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /unlock document/i }));
-
-    expect(
-      screen.getByText('Enter the document access token to continue.'),
-    ).toBeInTheDocument();
-    expect(storeDocumentAccessTokenMock).not.toHaveBeenCalled();
-    expect(getBackendDocumentMock).not.toHaveBeenCalled();
-    expect(editorShellMock).not.toHaveBeenCalled();
-  });
-
-  it('retries metadata loading with a submitted credential after an access failure', async () => {
-    getBackendDocumentMock
-      .mockRejectedValueOnce(new Error('expired credential'))
-      .mockResolvedValueOnce(
-        createBackendDocument({
-          id: 'retry-doc',
-          title: 'Recovered plan',
-        }),
-      );
-
-    renderEditorPage('/docs/retry-doc');
-
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Document metadata unavailable',
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('expired credential')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/access token/i), {
-      target: { value: ' refreshed-token ' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /try credential/i }));
-
-    expect(storeDocumentAccessTokenMock).toHaveBeenCalledWith(
-      'retry-doc',
-      'refreshed-token',
-    );
-    expect(
-      await screen.findByRole('heading', { name: 'Recovered plan' }),
-    ).toBeInTheDocument();
-    expect(getBackendDocumentMock).toHaveBeenNthCalledWith(
-      1,
-      'retry-doc',
-      'stored-doc-token',
-    );
-    expect(getBackendDocumentMock).toHaveBeenNthCalledWith(
-      2,
-      'retry-doc',
-      'refreshed-token',
-    );
-    expect(latestEditorShellProps()).toMatchObject({
-      documentAccessToken: 'refreshed-token',
-      docId: 'retry-doc',
-      documentTitle: 'Recovered plan',
-    });
+    expect(getBackendDocumentMock).toHaveBeenCalledWith('doc-1');
   });
 
   it('loads metadata and starts the editor with realtime document settings', async () => {
@@ -297,16 +199,12 @@ describe('EditorPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Team draft' }),
     ).toBeInTheDocument();
-    expect(getBackendDocumentMock).toHaveBeenCalledWith(
-      'team draft',
-      'stored-doc-token',
-    );
+    expect(getBackendDocumentMock).toHaveBeenCalledWith('team draft');
     expectTextContent('Open status: ready');
     expectTextContent('Collaboration is ready');
 
     await waitFor(() => expect(editorShellMock).toHaveBeenCalled());
     expect(latestEditorShellProps()).toMatchObject({
-      documentAccessToken: 'stored-doc-token',
       docId: 'team draft',
       documentTitle: 'Team draft',
       lastEditedAt: new Date(updatedAt).toLocaleString(),
@@ -386,7 +284,7 @@ describe('EditorPage', () => {
     expect(screen.getByText('offline')).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Document metadata could not be loaded with the current credential\./,
+        /Document metadata could not be loaded with the current session\./,
       ),
     ).toBeInTheDocument();
     expectTextContent('Open status: unavailable');
@@ -484,7 +382,6 @@ describe('EditorPage', () => {
     expect(updateBackendDocumentTitleMocked).toHaveBeenCalledWith(
       'live-plan',
       'Renamed plan',
-      'stored-doc-token',
     );
     expect(
       await screen.findByRole('heading', { name: 'Renamed plan' }),
@@ -512,7 +409,6 @@ describe('EditorPage', () => {
     expect(updateBackendDocumentTitleMocked).toHaveBeenCalledWith(
       'live-plan',
       'Restricted plan',
-      'stored-doc-token',
     );
     expect(
       screen.getByRole('heading', { name: 'Live plan' }),
