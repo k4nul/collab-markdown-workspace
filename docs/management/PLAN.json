@@ -52,7 +52,7 @@
         "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Implement one compatibility-preserving full-stack session slice: migrate the frontend and backend credential contract together, revoke open WebSockets on logout or expiry, preserve legacy document access through an explicit team migration, support runtime multi-member configuration, and validate the complete authorization test binary without name filters."
+      "nextAction": "Add the missing browser E2E harness and prove the completed session slice end to end: login, legacy document migration, list/create/edit/reconnect, open-WebSocket revocation on logout and expiry, multi-member collaboration, and outsider denial. After that gate passes, advance to page-backed databases instead of rebuilding the session slice."
     }
   ],
   "implementationRules": {
