@@ -14,6 +14,20 @@
     "bash scripts/verify-block-permissions.sh",
     "bash scripts/run-e2e.sh"
   ],
+  "latestValidation": {
+    "validatedAt": "2026-08-13T15:25:23Z",
+    "sourceRevision": "7000e02e8947e6fec0d326df9edcfc01c2d77018",
+    "status": "passed_except_owner_delete_contract",
+    "evidence": [
+      "managed project contract passed with eleven blocking criteria",
+      "frontend production build, lint, typecheck, and 90 tests passed",
+      "frontend production dependency audit reported zero vulnerabilities",
+      "backend 38 tests passed across five suites",
+      "realtime, database, Markdown, discussion, mention, and block-permission focused checks passed",
+      "Chromium team workflow, persistence, collaboration, and outsider-denial E2E passed"
+    ],
+    "remainingGate": "Owner-approved recoverable trash/restore or permanent deletion contract with behavior-level evidence."
+  },
   "progressCriteria": [
     {
       "id": "managed_project_contract_passes",
