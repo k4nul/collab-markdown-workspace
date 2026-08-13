@@ -66,11 +66,10 @@ mappedManagementFiles(index.layout?.commonFiles, "management index");
 if (project.project?.id !== projectId || project.project?.root !== "." || project.project?.repositoryRoot !== ".") {
   throw new Error("project identity must identify this repository root consistently");
 }
-if (plan.planningStatus !== "active" || plan.nextGoals.length !== 1) {
-  throw new Error("project must have exactly one active planned goal");
-}
-if (plan.nextGoals[0].status !== "active" || plan.nextGoals[0].priority !== "highest") {
-  throw new Error("MVP goal must remain active at highest priority");
+const activePlan = plan.planningStatus === "active" && plan.nextGoals.length === 1 && plan.nextGoals[0].status === "active";
+const completedPlan = plan.planningStatus === "completed" && plan.nextGoals.length === 1 && plan.nextGoals[0].status === "completed";
+if ((!activePlan && !completedPlan) || plan.nextGoals[0].priority !== "highest") {
+  throw new Error("project must retain exactly one highest-priority active or completed goal");
 }
 if (plan.implementationRules.maxConcurrentImplementationTasks !== 1 || plan.implementationRules.sameRepositoryParallelWork !== false) {
   throw new Error("project automation must remain single-task serialized");
@@ -111,10 +110,15 @@ const packageValidationCommands = [
   "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
   "npm audit --prefix Front-End --audit-level=high",
   "cd Back-End && cargo test",
-  "bash scripts/verify-realtime.sh"
+  "bash scripts/verify-realtime.sh",
+  "bash scripts/verify-databases.sh",
+  "bash scripts/verify-markdown.sh",
+  "bash scripts/verify-discussion.sh",
+  "bash scripts/verify-block-permissions.sh",
+  "bash scripts/run-e2e.sh"
 ];
 if (JSON.stringify(validation.commands) !== JSON.stringify(packageValidationCommands)) {
-  throw new Error("package validation commands must cover only the implemented baseline");
+  throw new Error("package validation commands must cover every implemented workspace boundary");
 }
 
 const publishCommand = fs.readFileSync(".codex/workspace-pre-publish-command", "utf8");
@@ -122,4 +126,4 @@ if (publishCommand.includes("scripts/run-e2e.sh")) {
   throw new Error("incremental publish command must not run completion-only browser E2E");
 }
 
-console.log("managed project contract ok: one highest-priority serialized phased goal, eleven blocking progress criteria");
+console.log("managed project contract ok: one highest-priority serialized goal, eleven blocking progress criteria");

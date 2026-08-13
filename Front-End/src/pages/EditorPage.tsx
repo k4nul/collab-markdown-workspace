@@ -7,6 +7,7 @@ import type { EditorDocumentDetailStatus } from '@/features/editor/EditorDetails
 import { EditorShell } from '@/features/editor/EditorShell';
 import type { CollaborationSnapshot } from '@/features/editor/EditorShell';
 import { FileManager } from '@/features/util/FileManager';
+import { WorkspaceTools } from '@/features/workspace/WorkspaceTools';
 import {
   getBackendDocument,
   updateBackendDocumentTitle,
@@ -280,6 +281,7 @@ export function EditorPage() {
               <p className="muted">{notice}</p>
             </Card>
           ) : null}
+          {document ? <WorkspaceTools documentId={decodedDocId} key={decodedDocId} /> : null}
         </div>
 
         <EditorDetailsSidebar

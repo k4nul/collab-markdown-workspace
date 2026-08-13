@@ -39,6 +39,8 @@ use yrs::{
     updates::{decoder::Decode, encoder::Encode},
 };
 
+mod workspace;
+
 const MAX_WEBSOCKET_MESSAGE_BYTES: usize = 256 * 1024;
 const MAX_DOCUMENT_SNAPSHOT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_PENDING_ROOM_MESSAGES: usize = 32;
@@ -143,6 +145,7 @@ pub fn app(state: AppState) -> Router {
                 authorize_websocket,
             )),
         )
+        .merge(workspace::routes(state.clone()))
         .layer(middleware::from_fn(cors))
         .layer(middleware::from_fn(validate_loopback_host))
         .with_state(state)
@@ -554,6 +557,23 @@ impl MemberDirectory {
         let member = self.members.get(user_id)?;
         token_matches(password, admin_token).then(|| member.clone())
     }
+
+    fn team_members(&self, team_id: &str) -> Vec<Member> {
+        let mut members = self
+            .members
+            .values()
+            .filter(|member| member.team_id == team_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        members.sort_by(|left, right| left.id.cmp(&right.id));
+        members
+    }
+
+    fn contains_team_member(&self, team_id: &str, member_id: &str) -> bool {
+        self.members
+            .get(member_id)
+            .is_some_and(|member| member.team_id == team_id)
+    }
 }
 
 #[derive(Clone)]
@@ -877,6 +897,8 @@ struct StoredState {
     pending_updates: HashMap<Uuid, Vec<Vec<u8>>>,
     #[serde(default)]
     pending_delete_updates: HashMap<Uuid, Vec<Vec<u8>>>,
+    #[serde(default)]
+    workspace: workspace::WorkspaceData,
 }
 
 struct DocumentStore {

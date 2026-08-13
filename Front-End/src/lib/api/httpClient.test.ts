@@ -6,6 +6,7 @@ import {
   apiGet,
   apiPatch,
   apiPost,
+  apiPut,
   buildApiUrl,
 } from './httpClient';
 
@@ -105,6 +106,26 @@ describe('HTTP API client', () => {
           Accept: 'application/json',
           'Content-Type': 'application/json',
         },
+      }),
+    );
+  });
+
+  it('PUTs JSON bodies with session cookies', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ updated: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      apiPut<{ updated: boolean }>('/documents/doc-1/markdown', {
+        source: '# Plan',
+      }),
+    ).resolves.toEqual({ updated: true });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/documents/doc-1/markdown'),
+      expect.objectContaining({
+        method: 'PUT',
+        credentials: 'include',
+        body: JSON.stringify({ source: '# Plan' }),
       }),
     );
   });

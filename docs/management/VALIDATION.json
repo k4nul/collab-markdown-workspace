@@ -7,7 +7,12 @@
     "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
     "npm audit --prefix Front-End --audit-level=high",
     "cd Back-End && cargo test",
-    "bash scripts/verify-realtime.sh"
+    "bash scripts/verify-realtime.sh",
+    "bash scripts/verify-databases.sh",
+    "bash scripts/verify-markdown.sh",
+    "bash scripts/verify-discussion.sh",
+    "bash scripts/verify-block-permissions.sh",
+    "bash scripts/run-e2e.sh"
   ],
   "progressCriteria": [
     {

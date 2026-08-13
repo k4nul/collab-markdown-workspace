@@ -17,7 +17,7 @@ cargo test --offline two_in_process_clients_relay_updates_and_reconnect_from_per
 
 # The API test opens two authenticated loopback WebSocket clients, relays a
 # Yjs update between them, and checks that persisted metadata advances.
-cargo test --offline --test api authorized_websocket_clients_receive_yjs_updates_from_the_same_document_room
+cargo test --offline --test api authorized_websocket_clients_receive_yjs_updates_from_the_same_document_room -- --exact
 
 # The library test restarts the snapshot store, requests a Yjs sync step, and
 # proves the restored update includes both persisted and offline contributions.

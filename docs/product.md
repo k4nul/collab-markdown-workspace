@@ -5,8 +5,7 @@ member signs in, opens a shared page, writes Markdown with teammates, and sees
 the corresponding safe rendered document without leaving the workspace.
 
 The product is a focused Notion-style team workspace rather than a full Notion
-clone. After the core team workflow has strict browser evidence, required
-delivery phases add:
+clone. Its verified team workflow includes:
 
 - structured page databases with a table view and text, number, select,
   checkbox, and date properties;

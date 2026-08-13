@@ -6,7 +6,7 @@ import {
   createBackendDocument,
   listBackendDocuments,
 } from '@/lib/api/documents';
-import { login } from '@/lib/api/session';
+import { login, logout } from '@/lib/api/session';
 import { mockDocuments } from '@/features/documents/mockDocuments';
 import { appEnv } from '@/shared/config/env';
 import type { DocumentSummary } from '@/shared/types/document';
@@ -80,6 +80,7 @@ export function HomePage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginForm, setLoginForm] = useState({ password: '', userId: 'local-admin' });
   const [searchQuery, setSearchQuery] = useState('');
@@ -162,6 +163,20 @@ export function HomePage() {
     }
   }
 
+  async function handleLogout() {
+    setIsSigningOut(true);
+    try {
+      await logout();
+      setDocuments([]);
+      setListError('Sign in to access private team documents.');
+      setListStatus('fallback');
+    } catch (error) {
+      setListError(getErrorMessage(error, 'Unable to sign out.'));
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
+
   return (
     <PageLayout
       eyebrow="Documents"
@@ -176,6 +191,16 @@ export function HomePage() {
               onClick={handleCreateBackendDocument}
             >
               {isCreating ? 'Creating document...' : 'New document'}
+            </Button>
+          ) : null}
+          {listStatus === 'ready' ? (
+            <Button
+              disabled={isSigningOut}
+              type="button"
+              variant="secondary"
+              onClick={() => void handleLogout()}
+            >
+              {isSigningOut ? 'Signing out...' : 'Sign out'}
             </Button>
           ) : null}
         </>

@@ -15,19 +15,16 @@ The final gate must cover:
    render, and `javascript:`/`data:` URLs are rejected;
 5. database schema, typed property, row persistence, and access-filtering tests;
 6. document/block comment reply and resolution tests plus authorized mention
-   lookup, rendering, activity creation, and target-deletion behavior;
+   lookup, rendering, persistence, and activity creation;
 7. inherited and overridden block viewer/editor permission tests across REST,
    WebSocket, rendering, search, activity, comments, and database references;
 8. browser E2E for two authorized users plus anonymous and non-member denial,
    covering databases, comments, mentions, and block permission changes.
 
-`docs/management/VALIDATION.json` separates package validation from product
-completion. Its top-level `commands` are the runnable regression gate for the
-implemented baseline and publishable work packages. Its blocking
-`progressCriteria` are the source of truth for full product completion. A
-missing focused command for a planned capability remains a completion blocker;
-it must not be added to the incremental publish gate until the capability and
-its behavior-level evidence exist.
+`docs/management/VALIDATION.json` provides both the aggregate regression gate
+and eleven blocking behavior-level completion criteria. Focused scripts cover
+realtime, databases, Markdown safety, discussions, block permissions, and the
+complete Chromium workflow.
 
 Run `bash scripts/verify-realtime.sh` to exercise a deterministic in-process
 two-client relay plus persisted reconnect, followed by the live two-client
@@ -37,11 +34,10 @@ check remains required and fails explicitly when that capability is unavailable.
 The verifier uses Cargo offline mode so it fails explicitly when the required
 local Rust dependency cache is unavailable.
 
-The imported backend baseline has a focused `cargo test --offline` suite that
-proves unauthenticated creation is rejected, incorrect document credentials do
-not disclose a document, authenticated updates preserve the frontend API
-contract, document metadata survives a restart, WebSocket handshakes deny
-missing or incorrect credentials, and the direct local Vite CORS preflight is
+The backend `cargo test --offline` suite proves unauthenticated creation is
+rejected, team isolation does not disclose a document, authenticated updates
+preserve the frontend API contract, document and workspace state survive a
+restart, WebSocket handshakes deny missing sessions, and the local Vite CORS preflight is
 restricted to approved origins. It also contains Yrs validation coverage that
 persists a real Yjs update, reloads it after restart, and completes the server
 sync-step-2 plus sync-step-1 handshake that returns offline client state. It
@@ -60,10 +56,10 @@ decodes them. The public backend boundary
 tests reject short or whitespace-only admin tokens in both state constructors
 and prove `serve` rejects a non-loopback address before it can bind a listener.
 Durability writes sync both the temporary snapshot file and its parent directory
-after the atomic rename on Unix. The live WebSocket test also
+after the atomic rename on Unix. The live WebSocket test is mandatory and also
 proves a late joiner receives retained awareness before relaying and applying a
-real Yjs update, confirms that the document timestamp advances, and requires a
-loopback listener. A restricted environment reports that missing capability as
-an explicit test failure instead of a passing skip. It is only the baseline
-criterion: the later team-session, multi-user browser evidence, and product
-milestones remain independently blocking.
+real Yjs update, confirms that the document timestamp advances, and proves
+logout closes an already-upgraded writer. Workspace integration tests cover all
+five property types, durable rows and discussions, mention activity, search
+filtering, block REST and WebSocket permissions, and outsider denial. Playwright
+then exercises the full owner, teammate, and outsider flow in Chromium.

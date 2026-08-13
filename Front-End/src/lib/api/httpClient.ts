@@ -127,6 +127,32 @@ export async function apiPatch<T>(
   return readJsonResponse<T>(response);
 }
 
+export async function apiPut<T>(
+  path: `/${string}`,
+  body?: unknown,
+  init?: RequestInit,
+): Promise<T> {
+  const requestInit: RequestInit = {
+    method: 'PUT',
+    credentials: 'include',
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...(body === undefined
+      ? init?.body !== undefined
+        ? { body: init.body }
+        : {}
+      : { body: JSON.stringify(body) }),
+  };
+
+  const response = await fetch(buildApiUrl(path), requestInit);
+
+  return readJsonResponse<T>(response);
+}
+
 export async function apiDelete<T>(
   path: `/${string}`,
   init?: RequestInit,

@@ -21,9 +21,9 @@ to read documents, mutate documents, or join collaboration WebSocket rooms.
 - inherited document access with explicit per-block viewer/editor overrides
 - browser-level proof with two authenticated users and one denied outsider
 
-Delivery remains phased: the secure collaborative Markdown core is implemented
-and verified first, followed by databases, comments, mentions, and block-level
-permissions. These features are required before the product is complete.
+The secure collaborative Markdown core, typed databases, comments, mentions,
+activity inbox, and block-level permissions are implemented as one private team
+workflow and covered by focused integration plus Chromium evidence.
 
 ## Reuse Boundary
 
@@ -59,6 +59,16 @@ Session login, document REST, and WebSocket upgrades share the same team
 authorization decision; logout and expiry revoke open socket writers. Run its
 focused checks with `cd Back-End && cargo test --offline` when the local Cargo
 cache is available.
+
+The canonical Markdown source is a named shared text type inside the same Yjs
+snapshot used by realtime collaboration. Typed database rows, comment threads,
+mention activity, and block overrides persist in the same atomic state file.
+Restricted blocks are filtered from REST, search, comments, activity, database
+references, and their dedicated realtime socket.
+
+Run `bash scripts/run-e2e.sh` for the complete owner, teammate, and outsider
+browser workflow. The other focused commands are listed in
+`docs/management/VALIDATION.json`.
 
 ## Delivery Rules
 

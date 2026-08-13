@@ -23,7 +23,8 @@
         "Add persisted document and block comment threads with replies and resolution.",
         "Add team-member mentions in documents and comments with persisted in-product activity.",
         "Add inherited document access and explicit per-block viewer/editor overrides enforced at every data boundary.",
-        "Prove databases, comments, mentions, and block permissions with focused integration and browser E2E tests."
+        "Prove databases, comments, mentions, and block permissions with focused integration and browser E2E tests.",
+        "Resolve the documented delete-flow scope with an owner-approved recoverable trash/restore contract or an explicitly approved permanent deletion contract."
       ],
       "acceptanceCriteria": [
         "Frontend unit, type, lint, and production build checks pass.",
@@ -40,7 +41,8 @@
         "Authorized members can create, reply to, and resolve document or block comments, while unauthorized users cannot observe or mutate threads.",
         "Mentions resolve only team members, render in documents and comments, and create persisted in-product activity without leaking inaccessible targets.",
         "Per-block viewer/editor overrides inherit document access by default and are enforced consistently across REST, WebSocket, rendering, search, activity, comments, mentions, and database references.",
-        "A browser E2E suite proves login, page creation, collaborative editing, rendering, persistence, databases, comments, mentions, block permission changes, logout, and access denial."
+        "A browser E2E suite proves login, page creation, collaborative editing, rendering, persistence, databases, comments, mentions, block permission changes, logout, and access denial.",
+        "The documented document delete flow has behavior-level recovery or deletion evidence and does not remove data without explicit authorization."
       ],
       "validation": [
         "node scripts/validate-project.mjs",
@@ -52,7 +54,7 @@
         "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Add the missing browser E2E harness and prove the completed session slice end to end: login, legacy document migration, list/create/edit/reconnect, open-WebSocket revocation on logout and expiry, multi-member collaboration, and outsider denial. After that gate passes, advance to page-backed databases instead of rebuilding the session slice."
+      "nextAction": "Obtain the required owner decision for the README delete-flow scope: prefer a recoverable trash/restore workflow, or explicitly authorize permanent document deletion and its public API. All other collaborative Markdown, database, discussion, mention, permission, security, and Chromium criteria now pass."
     }
   ],
   "implementationRules": {
