@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const apiToken = 'playwright-team-token-with-more-than-32-characters';
+import { apiToken } from './e2e/constants';
+
+const backendDataDirectory = process.env.COLLAB_E2E_DATA_DIR;
+if (!backendDataDirectory) {
+  throw new Error('COLLAB_E2E_DATA_DIR must be set by scripts/run-e2e.sh');
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,7 +29,7 @@ export default defineConfig({
       cwd: '../Back-End',
       env: {
         API_TOKEN: apiToken,
-        COLLAB_DATA_DIR: '../Front-End/test-results/backend-data',
+        COLLAB_DATA_DIR: backendDataDirectory,
         COLLAB_MEMBERS: 'owner:team-a,teammate:team-a,outsider:team-b',
         HOST: '127.0.0.1',
         PORT: '4000',
@@ -42,5 +47,3 @@ export default defineConfig({
     },
   ],
 });
-
-export { apiToken };

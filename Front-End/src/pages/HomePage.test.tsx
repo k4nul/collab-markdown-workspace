@@ -140,6 +140,56 @@ describe('HomePage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('moves documents to trash and restores them from the trash view', async () => {
+    const document = {
+      id: '99999999-9999-4999-8999-999999999999',
+      title: 'Recoverable notes',
+      created_at: '2026-08-14T01:00:00.000Z',
+      updated_at: '2026-08-14T02:00:00.000Z',
+    };
+    const trashed = {
+      ...document,
+      trashed_at: '2026-08-14T03:00:00.000Z',
+      trashed_by: 'owner',
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ documents: [document] }))
+      .mockResolvedValueOnce(jsonResponse({ document: trashed }))
+      .mockResolvedValueOnce(jsonResponse({ documents: [trashed] }))
+      .mockResolvedValueOnce(jsonResponse({ document }))
+      .mockResolvedValueOnce(jsonResponse({ documents: [document] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Recoverable notes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }));
+    expect(await screen.findByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View trash' }));
+    expect(await screen.findByRole('heading', { name: 'Recoverable notes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByRole('heading', { name: 'Trash is empty' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View documents' }));
+    expect(await screen.findByRole('heading', { name: 'Recoverable notes' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining(`/api/documents/${document.id}`),
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      expect.stringContaining(`/api/documents/${document.id}/restore`),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
   it('creates a backend document through the session client and opens it', async () => {
     const fetchMock = vi
       .fn()

@@ -12,21 +12,23 @@
     "bash scripts/verify-markdown.sh",
     "bash scripts/verify-discussion.sh",
     "bash scripts/verify-block-permissions.sh",
+    "bash scripts/verify-trash.sh",
     "bash scripts/run-e2e.sh"
   ],
   "latestValidation": {
-    "validatedAt": "2026-08-13T15:25:23Z",
-    "sourceRevision": "7000e02e8947e6fec0d326df9edcfc01c2d77018",
-    "status": "passed_except_owner_delete_contract",
+    "validatedAt": "2026-08-14T03:23:22Z",
+    "sourceRevision": "working-tree-recoverable-trash",
+    "status": "passed",
     "evidence": [
-      "managed project contract passed with eleven blocking criteria",
-      "frontend production build, lint, typecheck, and 90 tests passed",
+      "managed project contract passed with twelve blocking criteria",
+      "frontend production build, lint, typecheck, and 92 tests passed",
       "frontend production dependency audit reported zero vulnerabilities",
       "backend 38 tests passed across five suites",
       "realtime, database, Markdown, discussion, mention, and block-permission focused checks passed",
-      "Chromium team workflow, persistence, collaboration, and outsider-denial E2E passed"
+      "recoverable trash verifier passed team isolation, active-boundary denial, restart recovery, room disconnection, and frontend behavior",
+      "Chromium team workflow, persistence, collaboration, trash/restore, and outsider-denial E2E passed"
     ],
-    "remainingGate": "Owner-approved recoverable trash/restore or permanent deletion contract with behavior-level evidence."
+    "remainingGate": null
   },
   "progressCriteria": [
     {
@@ -79,7 +81,7 @@
         "scripts/verify-realtime.sh"
       ],
       "timeout": 600,
-      "weight": 15,
+      "weight": 10,
       "blocking": true,
       "nextAction": "Implement the deterministic realtime collaboration verification script and fix convergence failures."
     },
@@ -148,6 +150,19 @@
       "weight": 10,
       "blocking": true,
       "nextAction": "Implement or repair effective block access across REST, realtime, rendering, search, activity, comments, mentions, and databases."
+    },
+    {
+      "id": "recoverable_trash_passes",
+      "label": "Team-scoped trash preserves, hides, disconnects, and restores documents",
+      "type": "command_success",
+      "command": [
+        "bash",
+        "scripts/verify-trash.sh"
+      ],
+      "timeout": 600,
+      "weight": 5,
+      "blocking": true,
+      "nextAction": "Repair trash isolation, durable recovery, realtime disconnection, or frontend restore behavior."
     },
     {
       "id": "browser_team_workflow_passes",

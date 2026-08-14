@@ -4,6 +4,8 @@ export interface BackendDocument {
   createdAt: string;
   updatedAt: string;
   hidePreview: boolean;
+  trashedAt?: string;
+  trashedBy?: string;
 }
 
 export interface DocumentSummary {
@@ -13,4 +15,6 @@ export interface DocumentSummary {
   updatedAt: string;
   createdAt?: string;
   collaborators: number;
+  trashedAt?: string;
+  trashedBy?: string;
 }

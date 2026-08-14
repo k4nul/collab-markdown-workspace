@@ -181,6 +181,159 @@ async fn sessions_authorize_team_documents_and_revoke_socket_access() {
 }
 
 #[tokio::test]
+async fn trash_is_team_scoped_recoverable_and_durable() {
+    let data_directory = std::env::temp_dir().join(format!("collab-trash-test-{}", Uuid::new_v4()));
+    let members = || {
+        [
+            ("owner".to_owned(), "team-a".to_owned()),
+            ("outsider".to_owned(), "team-b".to_owned()),
+        ]
+    };
+    let route =
+        app(AppState::open_with_members(test_admin_token(), &data_directory, members()).unwrap());
+    let owner = login_cookie(&route, "owner").await;
+    let outsider = login_cookie(&route, "outsider").await;
+    let created = route
+        .clone()
+        .oneshot(session_request(
+            "POST",
+            "/api/documents",
+            &owner,
+            Some(r#"{"title":"Recoverable"}"#),
+        ))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(created.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let document_id = payload["document"]["id"].as_str().unwrap();
+
+    let markdown = route
+        .clone()
+        .oneshot(session_request(
+            "PUT",
+            &format!("/api/documents/{document_id}/markdown"),
+            &owner,
+            Some(r##"{"source":"# Preserved"}"##),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(markdown.status(), StatusCode::OK);
+
+    let denied = route
+        .clone()
+        .oneshot(session_request(
+            "DELETE",
+            &format!("/api/documents/{document_id}"),
+            &outsider,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::NOT_FOUND);
+
+    let trashed = route
+        .clone()
+        .oneshot(session_request(
+            "DELETE",
+            &format!("/api/documents/{document_id}"),
+            &owner,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(trashed.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(trashed.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(payload["document"]["trashed_at"].is_string());
+    assert_eq!(payload["document"]["trashed_by"], "owner");
+
+    for uri in [
+        format!("/api/documents/{document_id}"),
+        format!("/ws/{document_id}"),
+    ] {
+        let response = route
+            .clone()
+            .oneshot(session_request("GET", &uri, &owner, None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    let active = route
+        .clone()
+        .oneshot(session_request("GET", "/api/documents", &owner, None))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(active.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["documents"],
+        serde_json::json!([])
+    );
+
+    let outsider_trash = route
+        .clone()
+        .oneshot(session_request("GET", "/api/trash", &outsider, None))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(outsider_trash.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["documents"],
+        serde_json::json!([])
+    );
+
+    let restarted =
+        app(AppState::open_with_members(test_admin_token(), &data_directory, members()).unwrap());
+    let owner = login_cookie(&restarted, "owner").await;
+    let trash = restarted
+        .clone()
+        .oneshot(session_request("GET", "/api/trash", &owner, None))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(trash.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(payload["documents"][0]["id"], document_id);
+
+    let restored = restarted
+        .clone()
+        .oneshot(session_request(
+            "POST",
+            &format!("/api/documents/{document_id}/restore"),
+            &owner,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(restored.status(), StatusCode::OK);
+    let markdown = restarted
+        .oneshot(session_request(
+            "GET",
+            &format!("/api/documents/{document_id}/markdown"),
+            &owner,
+            None,
+        ))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(markdown.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["source"],
+        "# Preserved"
+    );
+    std::fs::remove_dir_all(data_directory).unwrap();
+}
+
+#[tokio::test]
 async fn session_cookie_has_eight_hour_lifetime_and_cors_allows_logout() {
     let app = app(AppState::new(test_admin_token()).unwrap());
     let cookie = login_cookie(&app, "local-admin").await;

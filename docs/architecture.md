@@ -26,3 +26,10 @@ editor positions. Block permissions inherit document access unless an explicit
 override exists. REST, block WebSocket synchronization, rendered output,
 search, activity, comments, and database queries all apply the same effective
 access decision so hidden blocks cannot leak through a secondary path.
+
+Document deletion is a metadata state transition, not physical removal.
+`trashed_at` and `trashed_by` live beside durable document metadata; snapshots
+and workspace records remain intact. Active document authorization rejects
+trashed records at REST, search, and WebSocket boundaries. The dedicated trash
+listing and restore transition apply the same team-membership check, and moving
+a document to trash closes its existing realtime room.

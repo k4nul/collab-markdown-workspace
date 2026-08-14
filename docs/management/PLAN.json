@@ -2,13 +2,13 @@
   "schemaVersion": "1.0.0",
   "kind": "project_plan",
   "projectId": "collab-markdown-workspace",
-  "planningStatus": "active",
+  "planningStatus": "completed",
   "direction": "Deliver a secure Notion-style team workspace in verified phases: first reuse and secure the google-docs-clone collaboration core, then add structured page databases, comments, mentions, and block-level permissions with strict browser evidence.",
   "nextGoals": [
     {
       "id": "team-collaborative-markdown-mvp",
-      "status": "active",
-      "executionState": "blocked_pending_owner_decision",
+      "status": "completed",
+      "executionState": "completed",
       "priority": "highest",
       "summary": "Build and verify one private team workspace where authenticated members collaboratively edit Markdown pages, use structured databases, discuss and mention teammates, and control access to individual blocks.",
       "executionMode": "single-task-serialized",
@@ -55,8 +55,9 @@
         "bash scripts/verify-block-permissions.sh",
         "bash scripts/run-e2e.sh"
       ],
-      "nextAction": "Obtain the required owner decision for the README delete-flow scope: prefer a recoverable trash/restore workflow, or explicitly authorize permanent document deletion and its public API. All other collaborative Markdown, database, discussion, mention, permission, security, and Chromium criteria now pass.",
-      "blocker": "The owner must choose the data-retention contract before implementation can add a recoverable trash workflow or a destructive public deletion API."
+      "nextAction": "Use the central automation redesign to select and bound any subsequent feature expansion.",
+      "blocker": null,
+      "completionEvidence": "All twelve strict behavior-level criteria pass, including durable team-scoped trash/restore and the complete Chromium workflow."
     }
   ],
   "implementationRules": {

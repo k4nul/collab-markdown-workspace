@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { apiToken } from '../playwright.config';
+import { apiToken } from './constants';
 
 async function signIn(page: import('@playwright/test').Page, userId: string) {
   await page.goto('/');
@@ -72,6 +72,16 @@ test('team workflow persists collaboration and enforces outsider denial', async 
   await expect(owner.getByText(/Restricted to/)).toContainText('teammate');
 
   await owner.getByRole('link', { name: 'Back to document list' }).click();
+  await owner.getByRole('button', { name: 'Move to trash' }).click();
+  await expect(owner.getByRole('heading', { name: 'No documents yet' })).toBeVisible();
+  await owner.getByRole('button', { name: 'View trash' }).click();
+  await expect(owner.getByRole('heading', { name: 'Untitled document' })).toBeVisible();
+  await owner.getByRole('button', { name: 'Restore' }).click();
+  await expect(owner.getByRole('heading', { name: 'Trash is empty' })).toBeVisible();
+  await owner.getByRole('button', { name: 'View documents' }).click();
+  await owner.getByRole('link', { name: 'Open document →' }).click();
+  await expect(owner.getByLabel('Canonical Markdown')).toHaveValue(/Release plan/);
+  await owner.getByRole('link', { name: 'Back to document list' }).click();
   await owner.getByRole('button', { name: 'Sign out' }).click();
   await expect(owner.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
   await owner.goto(documentUrl);
@@ -80,6 +90,8 @@ test('team workflow persists collaboration and enforces outsider denial', async 
   const outsiderContext = await browser.newContext();
   const outsider = await outsiderContext.newPage();
   await signIn(outsider, 'outsider');
+  await outsider.getByRole('button', { name: 'View trash' }).click();
+  await expect(outsider.getByRole('heading', { name: 'Trash is empty' })).toBeVisible();
   await outsider.goto(documentUrl);
   await expect(outsider.getByRole('heading', { name: 'Document metadata unavailable' })).toBeVisible();
   await expect(outsider.getByLabel('Canonical Markdown')).toHaveCount(0);

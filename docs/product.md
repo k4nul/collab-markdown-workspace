@@ -13,7 +13,9 @@ clone. Its verified team workflow includes:
 - team-member mentions in document content and comments, including member
   lookup and a persisted in-product activity entry;
 - document access inherited by default with explicit per-block viewer and
-  editor overrides for team members.
+  editor overrides for team members;
+- a recoverable, team-scoped trash where documents retain their content and
+  collaboration history until restored.
 
 Public publishing, multiple database view types, formulas, rollups, billing,
 social login, and email delivery remain out of scope.

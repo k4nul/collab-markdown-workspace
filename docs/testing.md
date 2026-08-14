@@ -19,12 +19,17 @@ The final gate must cover:
 7. inherited and overridden block viewer/editor permission tests across REST,
    WebSocket, rendering, search, activity, comments, and database references;
 8. browser E2E for two authorized users plus anonymous and non-member denial,
-   covering databases, comments, mentions, and block permission changes.
+   covering databases, comments, mentions, block permission changes, and
+   recoverable trash/restore.
 
 `docs/management/VALIDATION.json` provides both the aggregate regression gate
-and eleven blocking behavior-level completion criteria. Focused scripts cover
+and twelve blocking behavior-level completion criteria. Focused scripts cover
 realtime, databases, Markdown safety, discussions, block permissions, and the
 complete Chromium workflow.
+
+`bash scripts/verify-trash.sh` proves team isolation, active-boundary denial,
+preservation across backend restart, content restoration, closure of an
+already-open room receiver, and the frontend trash/restore interaction.
 
 Run `bash scripts/verify-realtime.sh` to exercise a deterministic in-process
 two-client relay plus persisted reconnect, followed by the live two-client

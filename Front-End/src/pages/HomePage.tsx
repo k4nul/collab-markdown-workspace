@@ -5,6 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   createBackendDocument,
   listBackendDocuments,
+  listTrashedBackendDocuments,
+  restoreBackendDocument,
+  trashBackendDocument,
 } from '@/lib/api/documents';
 import { login, logout } from '@/lib/api/session';
 import { mockDocuments } from '@/features/documents/mockDocuments';
@@ -56,16 +59,19 @@ type ResolvedDocumentList = {
   status: Exclude<DocumentListStatus, 'loading'>;
 };
 
-async function resolveDocumentList(): Promise<ResolvedDocumentList> {
+async function resolveDocumentList(
+  loader: () => Promise<DocumentSummary[]> = listBackendDocuments,
+  fallbackDocuments: DocumentSummary[] = mockDocuments,
+): Promise<ResolvedDocumentList> {
   try {
     return {
-      documents: await listBackendDocuments(),
+      documents: await loader(),
       error: null,
       status: 'ready',
     };
   } catch (error) {
     return {
-      documents: mockDocuments,
+      documents: fallbackDocuments,
       error: getErrorMessage(error, 'Unable to load documents.'),
       status: 'fallback',
     };
@@ -78,7 +84,10 @@ export function HomePage() {
   const [listStatus, setListStatus] = useState<DocumentListStatus>('loading');
   const [listError, setListError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [documentActionError, setDocumentActionError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [pendingDocumentId, setPendingDocumentId] = useState<string | null>(null);
+  const [showTrash, setShowTrash] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -104,8 +113,10 @@ export function HomePage() {
   }, [documents, searchQuery]);
   const listStatusLabel =
     listStatus === 'loading'
-      ? 'Loading documents'
-      : formatDocumentCount(documents.length);
+      ? `Loading ${showTrash ? 'trash' : 'documents'}`
+      : showTrash
+        ? `${documents.length} trashed document${documents.length === 1 ? '' : 's'}`
+        : formatDocumentCount(documents.length);
 
   const applyDocumentList = useCallback((nextList: ResolvedDocumentList) => {
     setDocuments(nextList.documents);
@@ -113,9 +124,14 @@ export function HomePage() {
     setListStatus(nextList.status);
   }, []);
 
-  const loadDocuments = useCallback(async () => {
+  const loadDocuments = useCallback(async (trash = false) => {
     setListStatus('loading');
-    applyDocumentList(await resolveDocumentList());
+    applyDocumentList(
+      await resolveDocumentList(
+        trash ? listTrashedBackendDocuments : listBackendDocuments,
+        trash ? [] : mockDocuments,
+      ),
+    );
   }, [applyDocumentList]);
 
   useEffect(() => {
@@ -155,11 +171,46 @@ export function HomePage() {
     try {
       await login(loginForm.userId, loginForm.password);
       setLoginForm((current) => ({ ...current, password: '' }));
-      await loadDocuments();
+      setShowTrash(false);
+      await loadDocuments(false);
     } catch (error) {
       setLoginError(getErrorMessage(error, 'Unable to sign in.'));
     } finally {
       setIsSigningIn(false);
+    }
+  }
+
+  async function handleListModeChange() {
+    const nextShowTrash = !showTrash;
+    setShowTrash(nextShowTrash);
+    setSearchQuery('');
+    setDocumentActionError(null);
+    await loadDocuments(nextShowTrash);
+  }
+
+  async function handleTrash(documentId: string) {
+    setPendingDocumentId(documentId);
+    setDocumentActionError(null);
+    try {
+      await trashBackendDocument(documentId);
+      setDocuments((current) => current.filter((document) => document.id !== documentId));
+    } catch (error) {
+      setDocumentActionError(getErrorMessage(error, 'Unable to move the document to trash.'));
+    } finally {
+      setPendingDocumentId(null);
+    }
+  }
+
+  async function handleRestore(documentId: string) {
+    setPendingDocumentId(documentId);
+    setDocumentActionError(null);
+    try {
+      await restoreBackendDocument(documentId);
+      setDocuments((current) => current.filter((document) => document.id !== documentId));
+    } catch (error) {
+      setDocumentActionError(getErrorMessage(error, 'Unable to restore the document.'));
+    } finally {
+      setPendingDocumentId(null);
     }
   }
 
@@ -184,13 +235,22 @@ export function HomePage() {
       description="Create, reopen, and review shared documents from one focused workspace."
       actions={
         <>
-          {canCreateBackendDocument ? (
+          {canCreateBackendDocument && !showTrash ? (
             <Button
               disabled={isCreating}
               type="button"
               onClick={handleCreateBackendDocument}
             >
               {isCreating ? 'Creating document...' : 'New document'}
+            </Button>
+          ) : null}
+          {listStatus !== 'loading' ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void handleListModeChange()}
+            >
+              {showTrash ? 'View documents' : 'View trash'}
             </Button>
           ) : null}
           {listStatus === 'ready' ? (
@@ -210,6 +270,13 @@ export function HomePage() {
         <ErrorState
           description={createError}
           title="Unable to create document"
+        />
+      ) : null}
+
+      {documentActionError ? (
+        <ErrorState
+          description={documentActionError}
+          title="Unable to update document"
         />
       ) : null}
 
@@ -250,16 +317,18 @@ export function HomePage() {
       <Card className="document-toolbar">
         <div>
           <p className="section-kicker">Documents</p>
-          <h2>Recent documents</h2>
+          <h2>{showTrash ? 'Trash' : 'Recent documents'}</h2>
           <p className="muted">
-            Search and reopen the documents you have been working on.
+            {showTrash
+              ? 'Restore team documents without losing their content or collaboration history.'
+              : 'Search and reopen the documents you have been working on.'}
           </p>
         </div>
         <div className="document-toolbar__controls">
           <SearchInput
             aria-label="Search documents"
             label="Search"
-            placeholder="Search by title or preview"
+            placeholder={showTrash ? 'Search trash' : 'Search by title or preview'}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
           />
@@ -290,7 +359,7 @@ export function HomePage() {
               <Button variant="secondary" onClick={() => setSearchQuery('')}>
                 Clear search
               </Button>
-            ) : canCreateBackendDocument ? (
+            ) : canCreateBackendDocument && !showTrash ? (
               <Button onClick={handleCreateBackendDocument}>
                 Create document
               </Button>
@@ -299,19 +368,23 @@ export function HomePage() {
           description={
             searchQuery
               ? 'No documents match the current search. Try a different title or preview.'
-              : 'Create a document to start writing with your team.'
+              : showTrash
+                ? 'Documents moved to trash will appear here until restored.'
+                : 'Create a document to start writing with your team.'
           }
-          title={searchQuery ? 'No matching documents' : 'No documents yet'}
+          title={
+            searchQuery
+              ? 'No matching documents'
+              : showTrash
+                ? 'Trash is empty'
+                : 'No documents yet'
+          }
         />
       ) : (
         <ScrollArea className="document-list-scroll">
           <section className="document-grid" aria-label="Document list">
             {filteredDocuments.map((document) => (
-              <Link
-                key={document.id}
-                className="document-card"
-                to={`/docs/${document.id}`}
-              >
+              <article key={document.id} className="document-card">
                 <span className="document-card__topline">
                   <Badge>
                     {formatCollaborators(document.collaborators)}
@@ -330,10 +403,35 @@ export function HomePage() {
                   ) : null}
                 </span>
                 <span className="document-card__footer">
-                  <span>Open document</span>
-                  <span aria-hidden="true">→</span>
+                  {showTrash ? (
+                    <>
+                      <span>
+                        Trashed {formatUpdatedAt(document.trashedAt ?? document.updatedAt)}
+                      </span>
+                      <Button
+                        disabled={pendingDocumentId === document.id}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleRestore(document.id)}
+                      >
+                        {pendingDocumentId === document.id ? 'Restoring...' : 'Restore'}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Link to={`/docs/${document.id}`}>Open document →</Link>
+                      <Button
+                        disabled={pendingDocumentId === document.id}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleTrash(document.id)}
+                      >
+                        {pendingDocumentId === document.id ? 'Moving...' : 'Move to trash'}
+                      </Button>
+                    </>
+                  )}
                 </span>
-              </Link>
+              </article>
             ))}
           </section>
         </ScrollArea>

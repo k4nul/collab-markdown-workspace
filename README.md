@@ -13,7 +13,7 @@ to read documents, mutate documents, or join collaboration WebSocket rooms.
 - team-member login, logout, session expiry, and access control
 - shared Markdown pages with safe rendered output
 - realtime multi-user editing, awareness, and reconnect behavior
-- document list, create, rename, open, and delete flows
+- document list, create, rename, open, recoverable trash, and restore flows
 - persisted collaborative snapshots and automatic save
 - structured page databases with table views and typed properties
 - document and block comment threads with replies and resolution
@@ -65,6 +65,10 @@ snapshot used by realtime collaboration. Typed database rows, comment threads,
 mention activity, and block overrides persist in the same atomic state file.
 Restricted blocks are filtered from REST, search, comments, activity, database
 references, and their dedicated realtime socket.
+Trashed documents are retained with their snapshots and workspace data, hidden
+from active REST, search, and WebSocket access, and available only through the
+team-scoped trash list and restore endpoints. Moving a document to trash closes
+its already-open collaboration room.
 
 Run `bash scripts/run-e2e.sh` for the complete owner, teammate, and outsider
 browser workflow. The other focused commands are listed in

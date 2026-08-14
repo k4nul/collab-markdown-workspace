@@ -91,6 +91,7 @@ const requiredCriterionIds = new Set([
   "database_workflow_passes",
   "comments_and_mentions_pass",
   "block_permissions_pass",
+  "recoverable_trash_passes",
   "browser_team_workflow_passes"
 ]);
 const actualCriterionIds = new Set(validation.progressCriteria.map((criterion) => criterion.id));
@@ -99,7 +100,7 @@ if (
   [...requiredCriterionIds].some((id) => !actualCriterionIds.has(id)) ||
   validation.progressCriteria.some((criterion) => criterion.blocking !== true)
 ) {
-  throw new Error("all eleven strict progress criteria must remain blocking");
+  throw new Error("all twelve strict progress criteria must remain blocking");
 }
 if (validation.progressCriteria.reduce((total, criterion) => total + criterion.weight, 0) !== 100) {
   throw new Error("strict progress criteria weights must total 100");
@@ -115,6 +116,7 @@ const packageValidationCommands = [
   "bash scripts/verify-markdown.sh",
   "bash scripts/verify-discussion.sh",
   "bash scripts/verify-block-permissions.sh",
+  "bash scripts/verify-trash.sh",
   "bash scripts/run-e2e.sh"
 ];
 if (JSON.stringify(validation.commands) !== JSON.stringify(packageValidationCommands)) {
@@ -126,4 +128,4 @@ if (publishCommand.includes("scripts/run-e2e.sh")) {
   throw new Error("incremental publish command must not run completion-only browser E2E");
 }
 
-console.log("managed project contract ok: one highest-priority serialized goal, eleven blocking progress criteria");
+console.log("managed project contract ok: one highest-priority serialized goal, twelve blocking progress criteria");

@@ -4,6 +4,9 @@ import {
   createBackendDocument,
   getBackendDocument,
   listBackendDocuments,
+  listTrashedBackendDocuments,
+  restoreBackendDocument,
+  trashBackendDocument,
   updateBackendDocumentSecurity,
   updateBackendDocumentTitle,
 } from './documents';
@@ -368,6 +371,51 @@ describe('document API client', () => {
         credentials: 'include',
         body: JSON.stringify({ hide_preview: false }),
       }),
+    );
+  });
+
+  it('lists, trashes, and restores documents through recoverable endpoints', async () => {
+    const document = {
+      id: '88888888-8888-4888-8888-888888888888',
+      title: 'Recoverable draft',
+      created_at: '2026-08-14T01:00:00.000Z',
+      updated_at: '2026-08-14T02:00:00.000Z',
+      trashed_at: '2026-08-14T02:00:00.000Z',
+      trashed_by: 'owner',
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ documents: [document] }))
+      .mockResolvedValueOnce(jsonResponse({ document }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          document: { ...document, trashed_at: null, trashed_by: null },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listTrashedBackendDocuments()).resolves.toEqual([
+      expect.objectContaining({
+        id: document.id,
+        trashedAt: document.trashed_at,
+        trashedBy: 'owner',
+      }),
+    ]);
+    await expect(trashBackendDocument(document.id)).resolves.toMatchObject({
+      trashedAt: document.trashed_at,
+    });
+    await expect(restoreBackendDocument(document.id)).resolves.toEqual(
+      expect.not.objectContaining({ trashedAt: expect.anything() }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining(`/api/documents/${document.id}`),
+      expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining(`/api/documents/${document.id}/restore`),
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
     );
   });
 });

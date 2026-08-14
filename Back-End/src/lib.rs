@@ -123,6 +123,18 @@ impl AppState {
             .clone())
     }
 
+    fn disconnect_room(&self, document_id: Uuid) -> Result<(), ApiError> {
+        let room = self
+            .rooms
+            .write()
+            .map_err(|_| ApiError::internal())?
+            .remove(&document_id);
+        if let Some(room) = room {
+            room.disconnect_all();
+        }
+        Ok(())
+    }
+
     fn authenticate_member(&self, login: &LoginRequest) -> Option<Member> {
         self.members
             .authenticate(login.user_id.as_deref(), &login.password, &self.admin_token)
@@ -134,9 +146,16 @@ pub fn app(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/session", get(get_session).post(login).delete(logout))
         .route("/api/documents", get(list_documents).post(create_document))
+        .route("/api/trash", get(list_trashed_documents))
         .route(
             "/api/documents/{document_id}",
-            get(get_document).patch(update_document),
+            get(get_document)
+                .patch(update_document)
+                .delete(trash_document),
+        )
+        .route(
+            "/api/documents/{document_id}/restore",
+            axum::routing::post(restore_document),
         )
         .route(
             "/ws/{document_id}",
@@ -298,7 +317,27 @@ async fn list_documents(
         .documents()
         .map_err(|_| ApiError::internal())?
         .values()
-        .filter(|document| document.team_id == session.member.team_id)
+        .filter(|document| {
+            document.team_id == session.member.team_id && document.trashed_at.is_none()
+        })
+        .map(StoredDocument::public)
+        .collect();
+    Ok(Json(DocumentsResponse { documents }))
+}
+
+async fn list_trashed_documents(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<DocumentsResponse>, ApiError> {
+    let session = require_session(&state, &headers)?;
+    let documents = state
+        .store
+        .documents()
+        .map_err(|_| ApiError::internal())?
+        .values()
+        .filter(|document| {
+            document.team_id == session.member.team_id && document.trashed_at.is_some()
+        })
         .map(StoredDocument::public)
         .collect();
     Ok(Json(DocumentsResponse { documents }))
@@ -348,6 +387,37 @@ async fn update_document(
     let document = state
         .store
         .update(document_id, &session.member, request)
+        .map_err(|_| ApiError::internal())??;
+    Ok(Json(DocumentResponse {
+        document: document.public(),
+    }))
+}
+
+async fn trash_document(
+    State(state): State<AppState>,
+    Path(document_id): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Json<DocumentResponse>, ApiError> {
+    let session = require_session(&state, &headers)?;
+    let document = state
+        .store
+        .set_trashed(document_id, &session.member, true)
+        .map_err(|_| ApiError::internal())??;
+    state.disconnect_room(document_id)?;
+    Ok(Json(DocumentResponse {
+        document: document.public(),
+    }))
+}
+
+async fn restore_document(
+    State(state): State<AppState>,
+    Path(document_id): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Json<DocumentResponse>, ApiError> {
+    let session = require_session(&state, &headers)?;
+    let document = state
+        .store
+        .set_trashed(document_id, &session.member, false)
         .map_err(|_| ApiError::internal())??;
     Ok(Json(DocumentResponse {
         document: document.public(),
@@ -485,7 +555,7 @@ fn authorized_document(
     let document = documents
         .get(&document_id)
         .ok_or_else(ApiError::not_found)?;
-    if document.team_id != session.member.team_id {
+    if document.team_id != session.member.team_id || document.trashed_at.is_some() {
         return Err(ApiError::not_found());
     }
     Ok(document.clone())
@@ -652,6 +722,10 @@ struct StoredDocument {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     hide_preview: bool,
+    #[serde(default)]
+    trashed_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    trashed_by: Option<String>,
     #[serde(default = "bootstrap_member_id")]
     owner_id: String,
     #[serde(default = "bootstrap_team_id")]
@@ -741,6 +815,15 @@ impl Room {
         }
         (!clients.is_empty())
             .then(|| YjsMessage::Awareness(AwarenessUpdate { clients }).encode_v1())
+    }
+
+    fn disconnect_all(&self) {
+        if let Ok(mut clients) = self.clients.write() {
+            clients.clear();
+        }
+        if let Ok(mut awareness) = self.awareness.write() {
+            *awareness = RoomAwareness::default();
+        }
     }
 
     fn broadcast(&self, source: Uuid, payload: Vec<u8>) {
@@ -971,7 +1054,9 @@ impl DocumentStore {
             .cloned()
             .ok_or_else(ApiError::not_found);
         let mut document = match document {
-            Ok(document) if document.team_id == member.team_id => document,
+            Ok(document) if document.team_id == member.team_id && document.trashed_at.is_none() => {
+                document
+            }
             Ok(_) => return Ok(Err(ApiError::not_found())),
             Err(error) => return Ok(Err(error)),
         };
@@ -980,6 +1065,44 @@ impl DocumentStore {
         }
         let updated = document.clone();
         replacement.documents.insert(document_id, document);
+        self.persist(&replacement)?;
+        *state = replacement;
+        Ok(Ok(updated))
+    }
+
+    fn set_trashed(
+        &self,
+        document_id: Uuid,
+        member: &Member,
+        trashed: bool,
+    ) -> Result<Result<StoredDocument, ApiError>, io::Error> {
+        let mut state = self
+            .state
+            .write()
+            .map_err(|_| io::Error::other("document store lock poisoned"))?;
+        let mut replacement = state.clone();
+        let document = replacement
+            .documents
+            .get_mut(&document_id)
+            .ok_or_else(ApiError::not_found);
+        let document = match document {
+            Ok(document) if document.team_id == member.team_id => document,
+            Ok(_) => return Ok(Err(ApiError::not_found())),
+            Err(error) => return Ok(Err(error)),
+        };
+        if trashed == document.trashed_at.is_some() {
+            return Ok(Err(ApiError::not_found()));
+        }
+        let now = Utc::now();
+        document.updated_at = now;
+        if trashed {
+            document.trashed_at = Some(now);
+            document.trashed_by = Some(member.id.clone());
+        } else {
+            document.trashed_at = None;
+            document.trashed_by = None;
+        }
+        let updated = document.clone();
         self.persist(&replacement)?;
         *state = replacement;
         Ok(Ok(updated))
@@ -1027,6 +1150,13 @@ impl DocumentStore {
         update_has_delete_set: bool,
     ) -> Result<bool, ()> {
         let mut state = self.state.write().map_err(|_| ())?;
+        if state
+            .documents
+            .get(&document_id)
+            .is_none_or(|document| document.trashed_at.is_some())
+        {
+            return Err(());
+        }
         let mut replacement = state.clone();
         let encoded_update = update.encode_v1();
         let previous_snapshot = state
@@ -1564,6 +1694,8 @@ impl StoredDocument {
             created_at: now,
             updated_at: now,
             hide_preview: false,
+            trashed_at: None,
+            trashed_by: None,
             owner_id: owner.id.clone(),
             team_id: owner.team_id.clone(),
         }
@@ -1600,6 +1732,8 @@ impl StoredDocument {
             created_at: self.created_at,
             updated_at: self.updated_at,
             hide_preview: self.hide_preview,
+            trashed_at: self.trashed_at,
+            trashed_by: self.trashed_by.clone(),
         }
     }
 }
@@ -1655,6 +1789,8 @@ struct PublicDocument {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     hide_preview: bool,
+    trashed_at: Option<DateTime<Utc>>,
+    trashed_by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1733,6 +1869,22 @@ impl IntoResponse for ApiError {
 mod tests {
     use super::*;
     use yrs::{Any, GetString, Text, types::Attrs};
+
+    #[tokio::test]
+    async fn disconnecting_a_trashed_document_closes_existing_room_receivers() {
+        let state = AppState::new("test-admin-token-for-local-validation-12345").unwrap();
+        let document_id = Uuid::new_v4();
+        let Ok(room) = state.room(document_id) else {
+            panic!("room should be available");
+        };
+        let (sender, mut receiver) = mpsc::channel(1);
+        room.register(Uuid::new_v4(), sender).unwrap();
+
+        assert!(state.disconnect_room(document_id).is_ok());
+
+        assert!(receiver.recv().await.is_none());
+        assert!(!state.rooms.read().unwrap().contains_key(&document_id));
+    }
 
     #[test]
     fn two_in_process_clients_relay_updates_and_reconnect_from_persisted_snapshot() {

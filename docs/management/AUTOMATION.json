@@ -3,8 +3,8 @@
   "kind": "project_automation",
   "projectId": "collab-markdown-workspace",
   "lifecycle": {
-    "status": "active",
-    "reason": "Owner activated the serialized workspace goal as portfolio priority 2 after OneFlow."
+    "status": "completed",
+    "reason": "The serialized workspace goal passed all twelve strict criteria; subsequent expansion awaits central automation redesign."
   },
   "progressTracked": true,
   "priority": {

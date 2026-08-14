@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from '@/lib/api/httpClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/httpClient';
 import type { BackendDocument, DocumentSummary } from '@/shared/types/document';
 
 interface BackendDocumentResponse {
@@ -12,6 +12,8 @@ interface BackendDocumentResponse {
   preview?: string | null;
   preview_hidden?: boolean | null;
   summary?: string | null;
+  trashed_at?: string | null;
+  trashed_by?: string | null;
 }
 
 interface DocumentsResponse {
@@ -35,6 +37,8 @@ function mapBackendDocument(
     createdAt: document.created_at,
     updatedAt: document.updated_at,
     hidePreview: Boolean(document.hide_preview ?? document.preview_hidden),
+    ...(document.trashed_at ? { trashedAt: document.trashed_at } : {}),
+    ...(document.trashed_by ? { trashedBy: document.trashed_by } : {}),
   };
 }
 
@@ -83,6 +87,8 @@ export function documentSummaryFromBackend(
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
     collaborators: rawDocument ? getCollaboratorCount(rawDocument) : 0,
+    ...(document.trashedAt ? { trashedAt: document.trashedAt } : {}),
+    ...(document.trashedBy ? { trashedBy: document.trashedBy } : {}),
   };
 }
 
@@ -96,6 +102,20 @@ export async function listBackendDocuments() {
     .sort(
       (left, right) =>
         getTimestamp(right.updatedAt) - getTimestamp(left.updatedAt),
+    );
+}
+
+export async function listTrashedBackendDocuments() {
+  const response = await apiGet<DocumentsResponse>('/trash');
+
+  return response.documents
+    .map((document) =>
+      documentSummaryFromBackend(mapBackendDocument(document), document),
+    )
+    .sort(
+      (left, right) =>
+        getTimestamp(right.trashedAt ?? right.updatedAt) -
+        getTimestamp(left.trashedAt ?? left.updatedAt),
     );
 }
 
@@ -132,6 +152,22 @@ export async function updateBackendDocumentSecurity(
   const response = await apiPatch<DocumentResponse>(
     `/documents/${encodeURIComponent(documentId)}` as `/${string}`,
     { hide_preview: settings.hidePreview },
+  );
+
+  return mapBackendDocument(response.document);
+}
+
+export async function trashBackendDocument(documentId: string) {
+  const response = await apiDelete<DocumentResponse>(
+    `/documents/${encodeURIComponent(documentId)}` as `/${string}`,
+  );
+
+  return mapBackendDocument(response.document);
+}
+
+export async function restoreBackendDocument(documentId: string) {
+  const response = await apiPost<DocumentResponse>(
+    `/documents/${encodeURIComponent(documentId)}/restore` as `/${string}`,
   );
 
   return mapBackendDocument(response.document);
