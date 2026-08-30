@@ -108,7 +108,7 @@ if (validation.progressCriteria.reduce((total, criterion) => total + criterion.w
 
 const packageValidationCommands = [
   "node scripts/validate-project.mjs",
-  "cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
+  "cd Front-End && npm run deps:ci && npm run build && npm run lint && npm run test && npm run typecheck",
   "npm audit --prefix Front-End --audit-level=high",
   "cd Back-End && cargo test",
   "bash scripts/verify-realtime.sh",
