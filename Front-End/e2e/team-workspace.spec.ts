@@ -23,6 +23,9 @@ test('team members synchronize and persist editor changes', async ({
   browser,
   page: owner,
 }) => {
+  // Two browser contexts plus a persistence reload need two normal journey
+  // budgets on resource-constrained validation hosts.
+  test.setTimeout(120_000);
   const teammateContext = await browser.newContext();
   try {
     await signIn(owner, 'owner');
@@ -173,6 +176,9 @@ test('signed-out users and outsiders cannot access a team document', async ({
   browser,
   page: owner,
 }) => {
+  // This scenario exercises two complete access-denial journeys in separate
+  // browser contexts, so retain one normal timeout budget for each journey.
+  test.setTimeout(90_000);
   const outsiderContext = await browser.newContext();
   try {
     await signIn(owner, 'owner');

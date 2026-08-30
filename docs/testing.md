@@ -27,6 +27,11 @@ and twelve blocking behavior-level completion criteria. Focused scripts cover
 realtime, databases, Markdown safety, discussions, block permissions, and the
 complete Chromium workflow.
 
+The frontend baseline, Markdown verifier, trash verifier, and browser workflow
+run the lockfile-clean frontend dependency bootstrap themselves. Each command
+therefore remains valid when the progress reporter executes it in a fresh,
+isolated Git worktree with no pre-existing `node_modules` directory.
+
 `bash scripts/verify-trash.sh` proves team isolation, active-boundary denial,
 preservation across backend restart, content restoration, closure of an
 already-open room receiver, and the frontend trash/restore interaction.

@@ -16,7 +16,8 @@ const requiredFiles = [
   "docs/management/VALIDATION.json",
   "docs/management/POLICY.json",
   "docs/management/AUTOMATION.json",
-  "docs/management/REVIEW_FINDINGS.json"
+  "docs/management/REVIEW_FINDINGS.json",
+  "scripts/bootstrap-frontend-dependencies.sh"
 ];
 
 const missing = requiredFiles.filter((file) => !fs.existsSync(file));
@@ -108,7 +109,7 @@ if (validation.progressCriteria.reduce((total, criterion) => total + criterion.w
 
 const packageValidationCommands = [
   "node scripts/validate-project.mjs",
-  "cd Front-End && npm run deps:ci && npm run build && npm run lint && npm run test && npm run typecheck",
+  "bash scripts/bootstrap-frontend-dependencies.sh && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
   "npm audit --prefix Front-End --audit-level=high",
   "cd Back-End && cargo test",
   "bash scripts/verify-realtime.sh",
@@ -121,6 +122,18 @@ const packageValidationCommands = [
 ];
 if (JSON.stringify(validation.commands) !== JSON.stringify(packageValidationCommands)) {
   throw new Error("package validation commands must cover every implemented workspace boundary");
+}
+
+const frontendBootstrapScript = "scripts/bootstrap-frontend-dependencies.sh";
+const frontendBootstrap = fs.readFileSync(frontendBootstrapScript, "utf8");
+if (!frontendBootstrap.includes("npm run deps:ci")) {
+  throw new Error("frontend dependency bootstrap must retain the lockfile-clean install command");
+}
+for (const consumer of ["scripts/verify-markdown.sh", "scripts/verify-trash.sh", "scripts/run-e2e.sh"]) {
+  const script = fs.readFileSync(consumer, "utf8");
+  if (!script.includes(`bash "$repository_root/${frontendBootstrapScript}"`)) {
+    throw new Error(`${consumer} must bootstrap frontend dependencies in an isolated checkout`);
+  }
 }
 
 const publishCommand = fs.readFileSync(".codex/workspace-pre-publish-command", "utf8");

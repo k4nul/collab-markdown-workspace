@@ -4,7 +4,7 @@
   "projectId": "collab-markdown-workspace",
   "commands": [
     "node scripts/validate-project.mjs",
-    "cd Front-End && npm run deps:ci && npm run build && npm run lint && npm run test && npm run typecheck",
+    "bash scripts/bootstrap-frontend-dependencies.sh && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck",
     "npm audit --prefix Front-End --audit-level=high",
     "cd Back-End && cargo test",
     "bash scripts/verify-realtime.sh",
@@ -16,17 +16,17 @@
     "bash scripts/run-e2e.sh"
   ],
   "latestValidation": {
-    "validatedAt": "2026-08-30T09:32:49Z",
-    "sourceRevision": "split-browser-scenarios-and-isolated-install",
+    "validatedAt": "2026-08-30T12:14:41Z",
+    "sourceRevision": "isolated-frontend-bootstrap-and-scoped-browser-budgets",
     "status": "passed",
     "evidence": [
       "managed project contract passed with twelve blocking criteria",
-      "frontend production build, lint, typecheck, and 92 tests passed",
+      "clean frontend install, production build, lint, typecheck, and 92 tests passed",
       "frontend production dependency audit reported zero vulnerabilities",
-      "backend 40 tests passed across five suites",
-      "realtime, database, Markdown, discussion, mention, and block-permission focused checks passed",
-      "recoverable trash verifier passed team isolation, active-boundary denial, restart recovery, room disconnection, and frontend behavior",
-      "five isolated Chromium scenarios passed for collaboration, Markdown security, workspace tools, trash/restore, and outsider denial"
+      "backend 40 tests passed across five suites in offline mode",
+      "clean-room Markdown verifier passed one backend integration test and four frontend tests",
+      "clean-room trash verifier passed two backend tests and fifteen frontend tests",
+      "clean-room browser verifier installed locked dependencies and passed five Chromium scenarios"
     ],
     "remainingGate": null
   },
@@ -46,12 +46,12 @@
     },
     {
       "id": "frontend_collaboration_baseline_passes",
-      "label": "Frontend collaboration baseline unit, type, lint, and production build checks pass",
+      "label": "Frontend collaboration baseline clean dependency install, unit, type, lint, and production build checks pass",
       "type": "command_success",
       "command": [
         "bash",
         "-lc",
-        "test -f Front-End/package-lock.json && cd Front-End && npm run deps:ci && npm run build && npm run lint && npm run test && npm run typecheck"
+        "test -f Front-End/package-lock.json && bash scripts/bootstrap-frontend-dependencies.sh && cd Front-End && npm run build && npm run lint && npm run test && npm run typecheck"
       ],
       "timeout": 600,
       "weight": 10,
@@ -114,7 +114,7 @@
     },
     {
       "id": "markdown_authoring_security_passes",
-      "label": "Collaborative Markdown authoring, canonical persistence, and sanitized rendering pass",
+      "label": "Clean-room collaborative Markdown authoring, canonical persistence, and sanitized rendering pass",
       "type": "command_success",
       "command": [
         "bash",
@@ -153,7 +153,7 @@
     },
     {
       "id": "recoverable_trash_passes",
-      "label": "Team-scoped trash preserves, hides, disconnects, and restores documents",
+      "label": "Clean-room team-scoped trash preserves, hides, disconnects, and restores documents",
       "type": "command_success",
       "command": [
         "bash",
@@ -166,7 +166,7 @@
     },
     {
       "id": "browser_team_workflow_passes",
-      "label": "Browser E2E proves the complete workspace workflow and outsider denial",
+      "label": "Clean-room browser E2E proves the complete workspace workflow and outsider denial",
       "type": "command_success",
       "command": [
         "bash",
